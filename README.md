@@ -1,6 +1,6 @@
 # FitTrack-OFM
 
-Seguimiento de entrenamientos de gimnasio y running. API en .NET 10, MySQL 8.4 y panel web sin dependencias. Se entra con [SSO-OFM](https://github.com/OFM24/SSO-OFM).
+Seguimiento de entrenamientos de gimnasio y running. API en .NET 10, MySQL 8.4 y panel en React. Se entra con [SSO-OFM](https://github.com/OFM24/SSO-OFM).
 
 - **Gimnasio:** 50 ejercicios de catálogo y los propios, rutinas, series con peso (kg o lb), repeticiones o tiempo, RPE o RIR, tipos de serie y superseries.
 - **Progreso:** volumen por semana y por músculo, 1RM estimado, récords y una propuesta de peso o repeticiones para la próxima vez.
@@ -106,6 +106,23 @@ Un cambio en AppConfig se aplica en el siguiente despliegue. Durante unos segund
 
 Los récords se deducen de todo el historial. Por eso siguen bien al reabrir una sesión, corregirla o apuntar una atrasada.
 
+## Panel
+Está en `web/`: React, TypeScript y Vite, con los componentes de [UI-OFM](https://github.com/OFM24/UI-OFM), que van dentro del repositorio (`web/vendor`). La imagen de Docker lo compila y lo sirve la propia API.
+
+```bash
+cd web && npm ci
+npm run build   # lo deja en src/FitTrack.Api/wwwroot, que no se guarda en git
+npm run dev     # con recarga al guardar; la API, aparte, en http://localhost:5280
+npm test
+```
+
+Los tipos salen de la API. Si la cambias, un test avisa de que el panel se ha quedado atrás:
+
+```bash
+ACTUALIZAR_CONTRATO=1 dotnet test tests/FitTrack.Api.Tests --filter El_panel_conoce_el_contrato_actual
+cd web && npm run tipos-api && npm run tipos
+```
+
 ## Tests
 
 ```bash
@@ -117,4 +134,4 @@ Para usar otro servidor MySQL, define `FITTRACK_TEST_MYSQL` con una cadena de co
 
 ## Licencias
 
-Tipografías Archivo, Nunito, JetBrains Mono y Space Grotesk (OFL, en `wwwroot/fuentes`) e iconos Lucide (ISC).
+Tipografías Archivo, Nunito, JetBrains Mono y Space Grotesk (OFL, en [UI-OFM](https://github.com/OFM24/UI-OFM)) e iconos Lucide (ISC).
