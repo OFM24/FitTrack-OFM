@@ -15,11 +15,15 @@ import { Rutina } from './gimnasio/Rutina';
 import { Rutinas } from './gimnasio/Rutinas';
 import { Sesion } from './gimnasio/Sesion';
 import { Inicio } from './paginas/Inicio';
+import { Mas } from './paginas/Mas';
 import { Perfil } from './paginas/Perfil';
 import { api, sesionAbierta, type Yo } from './servidor';
 import { SesionActual, useYo } from './sesion';
 
 const SECCIONES = [['/', 'Inicio'], ['/entrenar', 'Entrenar'], ['/rutinas', 'Rutinas'], ['/ejercicios', 'Ejercicios'], ['/historial', 'Historial'], ['/correr', 'Correr'], ['/records', 'Récords']] as const;
+/** En el móvil no caben todas: abajo van las del día a día, y el resto en «Más». */
+const ABAJO = [['/', 'Inicio', 'casa'], ['/entrenar', 'Entrenar', 'pesa'], ['/correr', 'Correr', 'correr'], ['/historial', 'Historial', 'historial'], ['/mas', 'Más', 'puntos']] as const;
+const EN_MAS = ['/rutinas', '/ejercicios', '/records', '/perfil'];
 
 class Frontera extends Component<{ alReintentar: () => void; children: ReactNode }, { error: unknown }> {
   state = { error: null as unknown };
@@ -36,17 +40,22 @@ function Marco({ alSalir }: { alSalir: () => void }) {
     scrollTo(0, 0);
     menu.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [pathname]);
+  const salir = async () => { await api('DELETE', '/sesion'); alSalir(); };
   return <>
     <header className="cabecera">
       <Link className="marca" to="/"><img src="/icono.svg" alt="" />FitTrack</Link>
       <nav ref={menu} aria-label="Principal">{SECCIONES.map(([destino, texto]) => <NavLink key={destino} to={destino} end={destino === '/'}>{texto}</NavLink>)}</nav>
-      <NavLink to="/perfil">{yo.name || 'Mi perfil'}</NavLink>
-      <Boton variante="enlace" onClick={async () => { await api('DELETE', '/sesion'); alSalir(); }}><Icono nombre="salir" />Salir</Boton>
+      <NavLink className="solo-grande" to="/perfil">{yo.name || 'Mi perfil'}</NavLink>
+      <Boton variante="enlace" className="solo-grande" onClick={salir}><Icono nombre="salir" />Salir</Boton>
     </header>
     {/* Al navegar se sigue viendo la página anterior hasta que la nueva tiene sus datos. La clave hace que la entrada se anime una vez por página. */}
     <Suspense fallback={<main><p className="suave" role="status">Cargando…</p></main>}>
-      <main key={pathname} className="entra"><Frontera alReintentar={reset}><Outlet /></Frontera></main>
+      <main key={pathname} className="entra"><Frontera alReintentar={reset}><Outlet context={salir} /></Frontera></main>
     </Suspense>
+    <nav className="abajo" aria-label="Secciones">{ABAJO.map(([destino, texto, icono]) => {
+      const aqui = destino === '/' ? pathname === '/' : [destino, ...(destino === '/mas' ? EN_MAS : [])].some(d => pathname.startsWith(d));
+      return <Link key={destino} to={destino} aria-current={aqui ? 'page' : undefined}><Icono nombre={icono} />{texto}</Link>;
+    })}</nav>
   </>;
 }
 
@@ -60,7 +69,7 @@ export function App({ cliente, inicial, mensaje }: { cliente: QueryClient; inici
       { path: '/ejercicios', element: <Ejercicios /> }, { path: '/ejercicios/:id', element: <Ejercicio /> },
       { path: '/historial', element: <Historial /> }, { path: '/historial/:id', element: <Sesion /> },
       { path: '/correr', element: <Correr /> }, { path: '/correr/:id', element: <Carrera /> },
-      { path: '/records', element: <Records /> },
+      { path: '/records', element: <Records /> }, { path: '/mas', element: <Mas /> },
       { path: '/perfil', element: <Perfil alCambiar={preferredUnit => setYo(y => y && { ...y, preferredUnit })} /> },
       { path: '*', element: <Inicio /> }
     ]

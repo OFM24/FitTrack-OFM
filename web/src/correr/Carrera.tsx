@@ -21,8 +21,8 @@ export function Carrera() {
     {(c.heartRateZone || c.paceZone) && <p className="suave">{[c.heartRateZone && `Zona ${c.heartRateZone} de pulsaciones`, c.paceZone && `Zona ${c.paceZone} de ritmo`].filter(Boolean).join(' · ')}</p>}
     {c.notes && <p>{c.notes}</p>}
     {c.externalActivityId && <p><a href={`https://www.strava.com/activities/${c.externalActivityId}`} target="_blank" rel="noopener noreferrer">Ver en Strava</a></p>}
-    {c.splits.length > 0 && <Tabla columnas={['Parcial', 'Distancia', 'Tiempo', 'Ritmo', 'FC media']}>{c.splits.map(s => <tr key={s.number}><td>{s.number}</td><td>{km(s.meters)} km</td><td>{tiempo(s.seconds)}</td>
-      <td className={s.paceSeconds === mejor ? 'clave' : undefined}>{ritmo(s.paceSeconds)}{s.paceSeconds === mejor && ' (el más rápido)'}</td><td>{s.averageHeartRate ?? '—'}</td></tr>)}</Tabla>}
+    {c.splits.length > 0 && <Tabla movil="tabla" columnas={['Parcial', 'Distancia', 'Tiempo', 'Ritmo', 'FC media']}>{c.splits.map(s => <tr key={s.number}><td>{s.number}</td><td>{km(s.meters)} km</td><td>{tiempo(s.seconds)}</td>
+      <td className={s.paceSeconds === mejor ? 'clave' : undefined}>{ritmo(s.paceSeconds)}{s.paceSeconds === mejor && <span className="solo-grande"> (el más rápido)</span>}</td><td>{s.averageHeartRate ?? '—'}</td></tr>)}</Tabla>}
     {dialogo}
   </>;
 }

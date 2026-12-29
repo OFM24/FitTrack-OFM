@@ -19,7 +19,7 @@ export function Ejercicios() {
     <div className="fila"><div className="crece"><input type="search" placeholder="Buscar" aria-label="Buscar ejercicio" value={buscado} onChange={e => setBuscado(e.target.value)} /></div>
       <div className="crece corto"><Lista aria-label="Músculo" value={musculo} onChange={e => setMusculo(e.target.value)} opciones={{ '': 'Todos los músculos', ...MUSCULOS }} /></div>
       <div className="crece corto"><Lista aria-label="Origen" value={origen} onChange={e => setOrigen(e.target.value)} opciones={{ '': 'Catálogo y propios', propios: 'Solo los míos', archivados: 'Archivados' }} /></div></div>
-    <div>{vistos.length === 0 ? <Vacio icono="pesa"><p>Ningún ejercicio coincide.</p></Vacio> : <Tabla columnas={['Ejercicio', 'Músculos', 'Equipo', 'Movimiento', '']}>{vistos.map(e => <tr key={e.id}>
+    <div>{vistos.length === 0 ? <Vacio icono="pesa"><p>Ningún ejercicio coincide.</p></Vacio> : <Tabla movil="compacta" columnas={['Ejercicio', 'Músculos', 'Equipo', 'Movimiento', '']}>{vistos.map(e => <tr key={e.id}>
       <td><Link to={`/ejercicios/${e.id}`}>{e.name}</Link>{!e.global && <> <Etiqueta>Propio</Etiqueta></>}</td>
       <td>{MUSCULOS[e.primaryMuscle]}{e.secondaryMuscles.length > 0 && <div className="suave pequeno">{e.secondaryMuscles.map(m => MUSCULOS[m]).join(', ')}</div>}</td>
       <td>{EQUIPOS[e.equipment]}</td><td>{PATRONES[e.pattern]}</td>

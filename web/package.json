@@ -11,7 +11,7 @@
     "tipos-api": "npx --yes -p typescript@5 -p openapi-typescript@7.13.0 openapi-typescript openapi.json -o src/api.gen.ts --root-types --root-types-no-schema-prefix"
   },
   "dependencies": {
-    "@ofm24/ui": "file:vendor/ofm24-ui-1.0.0.tgz",
+    "@ofm24/ui": "file:vendor/ofm24-ui-1.1.0.tgz",
     "@tanstack/react-query": "5.109.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
