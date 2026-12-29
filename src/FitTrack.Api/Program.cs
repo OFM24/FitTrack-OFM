@@ -45,6 +45,7 @@ if (options.Proxies.Count > 0)
             o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(text.Contains('/') ? text : $"{text}/{IPAddress.Parse(text).GetAddressBytes().Length * 8}"));
     });
 
+services.AddContract();
 services.AddProblemDetails();
 services.ConfigureHttpJsonOptions(o =>
 {
@@ -91,6 +92,7 @@ app.UseAuthorization();
 app.UseMiddleware<DomainErrors>();
 app.MapApi();
 app.MapSso();
+if (app.Environment.IsDevelopment()) app.MapOpenApi("/contrato.json");
 app.MapHealthChecks("/health");
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false }); // El proceso responde, sin mirar la BD.
 app.Run();
