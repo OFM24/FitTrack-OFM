@@ -5,6 +5,7 @@ import { App } from '../src/App';
 import type { EntryView, SessionView, SetRequest } from '../src/api.gen';
 import { olvidarBorradores } from '../src/gimnasio/FormularioSerie';
 import { api, crearCliente, sesionAbierta } from '../src/servidor';
+import { pendiente, progreso, trasAnotar } from '../src/gimnasio/progreso';
 import { atenderVuelta } from '../src/sesion';
 
 const entrada = (id: string, name: string, mas: Partial<EntryView> = {}): EntryView => ({ id, exerciseId: 'x' + id, name, primaryMuscle: 'Chest', loadType: 'Barbell', position: 1, superset: null, target: null, notes: null, volume: 0, sets: [], last: null, suggestion: { advice: 'IncreaseWeight', weight: { value: 82.5, unit: 'Kg' }, reps: 8, holdSeconds: null, reason: 'Llegaste a 12.' }, ...mas });
@@ -120,4 +121,30 @@ test('las vueltas del SSO y de Strava se cuentan una vez', () => {
   history.replaceState(null, '', '#/correr/strava-conectado');
   atenderVuelta(true);
   expect(location.hash).toBe('#/correr');
+});
+
+test('se sigue por lo primero sin terminar, y en superserie por el siguiente del grupo', () => {
+  const target = { sets: 1, repMin: 8, repMax: 12, holdSeconds: null, restSeconds: 60 }, serie = (type: 'Working' | 'Warmup') => ({ id: type, position: 1, type, weight: null, reps: 8, seconds: null, effort: null, notes: null });
+  const a = entrada('a', 'Banca', { target, sets: [serie('Working')] }), b = entrada('b', 'Remo', { target, sets: [serie('Warmup')], superset: 1 }), c = entrada('c', 'Curl', { superset: 1 });
+  const s = { ...sesion, entries: [a, b, c] };
+  expect([progreso(a), progreso(b), progreso(c)]).toEqual(['1 de 1', '0 de 1', '0 series']);
+  expect(pendiente(s)?.id).toBe('b');
+  expect(pendiente(s, 1)?.id).toBe('c');
+  expect([trasAnotar(s, a), trasAnotar(s, b), trasAnotar(s, c)]).toEqual(['a', 'c', 'b']);
+});
+
+test('en el móvil se anota con el pulgar y al completar propone el siguiente', async () => {
+  vi.stubGlobal('matchMedia', (media: string) => ({ matches: true, media }));
+  const target = { sets: 1, repMin: 8, repMax: 12, holdSeconds: null, restSeconds: 60 };
+  sesion.entries = [entrada('a', 'Banca', { target }), entrada('b', 'Remo', { target })];
+  abrir('#/entrenar');
+  await userEvent.click(await screen.findByLabelText('Subir Peso'));
+  await userEvent.click(screen.getByLabelText('Bajar Repeticiones'));
+  await userEvent.click(screen.getByText('Anotar serie 1'));
+  expect(await screen.findByLabelText('Corregir la serie 1: 85 kg × 7')).toBeTruthy();
+  expect(peticiones.at(-1)).toMatchObject({ cuerpo: { type: 'Working', weight: { value: 85, unit: 'Kg' }, reps: 7 } });
+  await userEvent.click(screen.getByText('Siguiente: Remo'));
+  expect(await screen.findByRole('heading', { name: 'Remo' })).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>('Peso').value).toBe('82,5');
+  vi.unstubAllGlobals();
 });

@@ -23,7 +23,10 @@ export function tocaDescansar(sesion: SessionView, e: EntryView) {
   return grupo.length === 0 || grupo.at(-1)!.id === e.id;
 }
 
-export function FormularioSerie({ sesion, ejercicio: e, ruta, alAnotar }: { sesion: SessionView; ejercicio: EntryView; ruta: string; alAnotar: (nueva: SessionView) => void }) {
+export interface PropsSerie { sesion: SessionView; ejercicio: EntryView; alAnotar: (nueva: SessionView) => void }
+
+/** Anotar una serie: propone, guarda el borrador, envía y empieza el descanso. */
+export function useAnotar({ sesion, ejercicio: e, alAnotar }: PropsSerie) {
   const [ocupado, setOcupado] = useState(false), boton = useRef<HTMLButtonElement>(null), enfocar = useRef(false);
   useEffect(() => {
     if (ocupado || !enfocar.current) return;
@@ -35,16 +38,25 @@ export function FormularioSerie({ sesion, ejercicio: e, ruta, alAnotar }: { sesi
     if (ocupado) return;
     setOcupado(true);
     try {
-      const nueva = await api<SessionView>('POST', ruta + '/series', leerSerie(new FormData(evento.currentTarget)));
+      const nueva = await api<SessionView>('POST', `/sesiones/${sesion.id}/ejercicios/${e.id}/series`, leerSerie(new FormData(evento.currentTarget)));
       borradores.delete(e.id);
       alAnotar(nueva);
       if (tocaDescansar(sesion, e)) empezarDescanso(e.target?.restSeconds ?? 90);
       enfocar.current = true;
     } catch (error) { avisar(mensajeDe(error), true); } finally { setOcupado(false); }
   }
-  return <form aria-label={`Nueva serie de ${e.name}`} onSubmit={anotar} onInput={evento => borradores.set(e.id, Object.fromEntries(new FormData(evento.currentTarget)) as SerieEscrita)}>
-    {/* La clave cambia con las series: los campos vuelven a proponer. */}
-    <CamposSerie key={`${e.sets.length}-${e.sets.at(-1)?.id}`} carga={e.loadType} valores={borradores.get(e.id) ?? propuesta(e)} />
+  return {
+    ocupado, boton, valores: borradores.get(e.id) ?? propuesta(e),
+    /** Cambia con las series: los campos vuelven a proponer. */
+    clave: `${e.sets.length}-${e.sets.at(-1)?.id}`,
+    formulario: { 'aria-label': `Nueva serie de ${e.name}`, onSubmit: anotar, onInput: (evento: FormEvent<HTMLFormElement>) => { borradores.set(e.id, Object.fromEntries(new FormData(evento.currentTarget)) as SerieEscrita); } }
+  };
+}
+
+export function FormularioSerie(props: PropsSerie) {
+  const { ocupado, boton, clave, valores, formulario } = useAnotar(props);
+  return <form {...formulario}>
+    <CamposSerie key={clave} carga={props.ejercicio.loadType} valores={valores} />
     <div className="fila"><Boton ref={boton} type="submit" variante="principal" disabled={ocupado}>Anotar serie</Boton></div>
   </form>;
 }

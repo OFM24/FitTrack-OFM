@@ -116,6 +116,8 @@ npm run dev     # con recarga al guardar; la API, aparte, en http://localhost:52
 npm test
 ```
 
+En el móvil cambia la forma de entrenar: un ejercicio cada vez, números con − y +, y el botón de anotar fijo abajo (`EnCursoMovil.tsx`). Se puede instalar en la pantalla de inicio.
+
 Los tipos salen de la API. Si la cambias, un test avisa de que el panel se ha quedado atrás:
 
 ```bash

@@ -31,7 +31,7 @@ export async function api<T = void>(metodo: Metodo, ruta: string, cuerpo?: unkno
 
 /** Lo leído dura lo que la página: cada visita trae lo último. */
 export function crearCliente() {
-  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 1000, staleTime: 1000 } } });
+  const cliente = new QueryClient({ defaultOptions: { queries: { networkMode: 'always', retry: false, gcTime: 1000, staleTime: 1000 } } });
   olvidar = () => {
     cliente.removeQueries({ type: 'inactive' });
     void cliente.invalidateQueries({ refetchType: 'none' }); // Lo que está en pantalla lo renueva quien ha escrito.

@@ -30,4 +30,37 @@
 .camino :is(button, summary) { color: var(--color-crema); } .camino button { border-color: var(--color-crema); } .camino button:hover:not(:disabled) { background: var(--color-burdeos-hondo); } .camino :focus-visible { outline-color: var(--color-crema); }
 .camino .etiqueta { border-color: var(--color-crema); } .camino table { margin-top: .5rem; } .camino :is(th, td) { color: inherit; border-color: rgb(255 227 195 / .25); }
 @media (max-width: 767px) { .camino { padding: 1.25rem 1rem .75rem; } .camino .nombre { font-size: 12px; } }
+
+/* ---------- Móvil ---------- */
+.solo-movil, .abajo { display: none; }
+@media (max-width: 767px) {
+  .lista a.fila-enlace { align-items: center; min-height: 2.75rem; } .cifras dd a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  .solo-movil { display: revert; } .solo-grande.solo-grande { display: none; }
+  /* Las secciones van abajo, al alcance del pulgar. */
+  .cabecera { position: static; padding-block: .25rem; } .cabecera nav { display: none; }
+  .abajo { position: fixed; z-index: 120; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, 1fr); padding: .25rem .25rem max(.25rem, env(safe-area-inset-bottom)); background: var(--color-crema-clara); border-top: 1px solid var(--color-burdeos); }
+  .abajo a { display: grid; justify-items: center; align-content: center; gap: .1rem; min-height: 3.25rem; border-radius: 1rem; color: var(--color-suave); font-size: .75rem; font-weight: 500; text-decoration: none; }
+  .abajo .icono { width: 1.5rem; height: 1.5rem; } .abajo a[aria-current] { background: var(--color-burdeos); color: var(--color-crema); }
+  main { padding-block: 1.25rem 7rem; }
+  .barra.descanso { bottom: calc(3.75rem + max(.25rem, env(safe-area-inset-bottom))); } body:has(.barra.descanso) main { padding-bottom: 11rem; }
+  .avisos { bottom: 5.5rem; } body:has(.barra) .avisos { bottom: 10rem; }
+
+  /* Entrenando manda la serie: fuera menús y cabecera. */
+  body:has(.entreno) :is(.cabecera, .abajo, .barra.descanso) { display: none; }
+  body:has(.entreno) main { padding-top: .5rem; } body:has(.entreno) .avisos { inset: .75rem 1rem auto; }
+  main > .entreno { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; padding-bottom: 6rem; background: none; animation: none; }
+  .entreno > header { flex-wrap: nowrap; gap: .25rem; background: var(--color-crema); } .entreno > header h1 { font-size: 1.35rem; } .entreno > header > .crece { flex: 1 1 0; }
+  .atras { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-left: -.75rem; font-size: 1.2rem; }
+  .plegado { display: flex; justify-content: flex-start; gap: .75rem; min-height: 3.5rem; padding: .6rem 1.1rem; border-radius: 1.25rem; border: 1px solid var(--color-arena); color: inherit; font-weight: 400; text-align: left; }
+  .plegado > .crece { flex: 1; display: grid; }
+  .abierto { padding: 1rem 1.1rem; border-color: var(--color-burdeos); display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; scroll-margin-top: .5rem; } .abierto > .fila { flex-wrap: nowrap; } .abierto > .fila > .crece { flex: 1 1 0; }
+  .unido:is(.abierto, .plegado) { border-left: .5rem solid var(--color-burdeos); }
+  .abierto p:empty { display: none; }
+  .hechas { list-style: none; margin: 0; padding: 0; } .hechas button { width: 100%; justify-content: flex-start; gap: .75rem; padding: 0 .25rem; border: 0; border-bottom: 1px solid var(--color-arena); border-radius: 0; color: inherit; font-weight: 400; } .hechas .icono { margin-left: auto; color: var(--color-suave); }
+  .accion { position: fixed; z-index: 120; inset: auto 0 0; display: grid; gap: .6rem; padding: .75rem 1rem max(.75rem, env(safe-area-inset-bottom)); background: var(--color-burdeos); color: var(--color-crema); }
+  .accion .fila { flex-wrap: nowrap; } .accion .crono { flex: none; } .accion button { flex: none; } .accion button { min-height: 3.25rem; border-color: var(--color-crema); color: var(--color-crema); white-space: nowrap; } .accion button:hover:not(:disabled) { background: var(--color-burdeos-hondo); }
+  .accion button.principal { background: var(--color-crema); border-color: var(--color-crema); color: var(--color-burdeos); } .accion button.crece { flex: 1 1 0; display: block; overflow: hidden; text-overflow: ellipsis; font-size: 1.1rem; }
+  .accion > .fila:first-child:not(:last-child) button { min-height: 2.75rem; } .accion :focus-visible { outline-color: var(--color-crema); }
+  body:has(.accion .crono) .entreno { padding-bottom: 10rem; }
+}
 }
