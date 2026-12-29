@@ -32,6 +32,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private MySqlContainer? _container;
     public string Connection { get; private set; } = "";
+    private Dictionary<string, string> _settings = [];
     public FakeSso Sso { get; } = new();
     public FakeStrava Strava { get; } = new();
 
@@ -47,6 +48,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         Connection = new MySqlConnectionStringBuilder(server) { Database = "fittrack_test_" + Guid.NewGuid().ToString("N") }.ConnectionString;
     }
 
+    /// <summary>Otra instancia con la misma base de datos y ajustes distintos.</summary>
+    public ApiFactory With(Dictionary<string, string> settings) => new() { Connection = Connection, _settings = settings };
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
@@ -55,7 +59,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             ["ConnectionStrings:FitTrack"] = Connection, ["FitTrack:MasterKey"] = Convert.ToBase64String(new byte[32]),
             ["FitTrack:Sso:Authority"] = FakeSso.Url, ["FitTrack:Sso:ClientId"] = "fittrack", ["FitTrack:Sso:ClientSecret"] = "secreto-sso",
             ["FitTrack:Strava:ClientId"] = "77", ["FitTrack:Strava:ClientSecret"] = "secreto-strava"
-        }) builder.UseSetting(key, value);
+        }.Concat(_settings)) builder.UseSetting(key, value);
         builder.ConfigureTestServices(s =>
         {
             s.AddHttpClient<IStravaGateway, StravaClient>().ConfigurePrimaryHttpMessageHandler(() => Strava).SetHandlerLifetime(Timeout.InfiniteTimeSpan);

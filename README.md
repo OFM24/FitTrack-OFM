@@ -50,6 +50,37 @@ Para dar acceso a alguien: asigna FitTrack a su empresa y, en la ficha del usuar
 - La sesión dura 2 horas (`FitTrack:SessionMinutes`) y se renueva pasando por el SSO. Ese es el tiempo máximo que sigue dentro quien pierde el rol. Cerrar la sesión en el SSO la cierra también aquí.
 - Aquí solo se guarda el GUID del usuario en `CORE`. Su nombre, su email y sus credenciales no se copian.
 
+## Desplegar con ZeroDeployer
+
+[ZeroDeployer-OFM](https://github.com/OFM24/ZeroDeployer-OFM) la construye y la levanta sin cortes, y lee su configuración de [AppConfig-OFM](https://github.com/OFM24/AppConfig-OFM) en cada despliegue. Hace falta una versión de ZeroDeployer que admita `AppConfigUrl`.
+
+1. Arranca solo la base de datos: `docker compose up -d mysql`. Crea la red `fittrack_default`.
+2. En AppConfig, crea el proyecto `fittrack`, publica estos valores en `prod` y crea ahí una API key de lectura:
+
+   | Clave | Tipo | Valor |
+   | --- | --- | --- |
+   | `ConnectionStrings:FitTrack` | Secreto | `Server=mysql;Database=fittrack;User ID=fittrack;Password=<contraseña>` |
+   | `FitTrack:MasterKey` | Secreto | `openssl rand -base64 32` |
+   | `FitTrack:PublicUrl` | Texto | `https://fittrack.example.com/` |
+   | `FitTrack:Proxies` | JSON | `["172.16.0.0/12"]` |
+   | `FitTrack:Sso:Authority` | Texto | `https://sso.example.com/` |
+   | `FitTrack:Sso:ClientId` | Texto | `fittrack` |
+   | `FitTrack:Sso:ClientSecret` | Secreto | El del cliente registrado en el SSO |
+   | `FitTrack:Sso:CaCertificate` | Texto | Solo si el certificado del SSO es de una autoridad propia: el de ella, en base64 y en una línea |
+   | `FitTrack:Strava:ClientId`, `FitTrack:Strava:ClientSecret` | Texto, Secreto | Opcionales |
+
+3. Añade la aplicación a `aplicaciones.json` de ZeroDeployer, con la key en su `.env`:
+
+   ```json
+   {
+     "Nombre": "fittrack", "Repositorio": "OFM24/FitTrack-OFM", "TokenGit": "${GIT_TOKEN}",
+     "Dominios": [ "fittrack.example.com" ], "Redes": [ "fittrack_default" ], "SaludTimeoutSegundos": 90, "EsperarTests": true,
+     "AppConfigUrl": "https://config.example.com", "AppConfigKey": "${FITTRACK_APPCONFIG_KEY}"
+   }
+   ```
+
+Un cambio en AppConfig se aplica en el siguiente despliegue. Durante unos segundos conviven dos versiones con la misma base de datos: los scripts nuevos deben servir para las dos.
+
 ## Strava
 
 1. Crea una aplicación en <https://www.strava.com/settings/api> y pon tu dominio en *Authorization Callback Domain*.

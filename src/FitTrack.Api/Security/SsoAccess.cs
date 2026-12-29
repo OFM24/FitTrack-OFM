@@ -1,5 +1,8 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using FitTrack.Api.Adapters;
 using FitTrack.Application;
 using FitTrack.Domain.Common;
@@ -33,6 +36,7 @@ public static class SsoAccess
         o.MapInboundClaims = false;
         o.Scope.Clear();
         foreach (var scope in new[] { "openid", "profile", "roles" }) o.Scope.Add(scope);
+        if (options.Sso.CaCertificate.Length > 0) o.BackchannelHttpHandler = Trusting(options.Sso.CaCertificate);
         o.DataProtectionProvider = BrowserStateProtection.From(options.MasterKey);
         foreach (var cookie in new[] { o.CorrelationCookie, o.NonceCookie })
         {
@@ -50,6 +54,17 @@ public static class SsoAccess
             return Task.CompletedTask;
         };
     });
+
+    /// <summary>Solo acepta certificados firmados por esa autoridad, y sigue comprobando el nombre del servidor y la caducidad.</summary>
+    public static SocketsHttpHandler Trusting(string certificate)
+    {
+        X509Certificate2 authority;
+        try { authority = X509CertificateLoader.LoadCertificate(Convert.FromBase64String(Regex.Replace(certificate, "-----[A-Z ]+-----|\\s", ""))); }
+        catch (Exception ex) when (ex is FormatException or CryptographicException) { throw new InvalidOperationException("FitTrack:Sso:CaCertificate no es un certificado válido.", ex); }
+        var policy = new X509ChainPolicy { TrustMode = X509ChainTrustMode.CustomRootTrust, RevocationMode = X509RevocationMode.NoCheck }; // Una autoridad propia no suele publicar revocaciones.
+        policy.CustomTrustStore.Add(authority);
+        return new SocketsHttpHandler { SslOptions = { CertificateChainPolicy = policy } };
+    }
 
     public static void MapSso(this IEndpointRouteBuilder app)
     {
