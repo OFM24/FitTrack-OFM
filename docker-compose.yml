@@ -1,0 +1,43 @@
+# FitTrack y su base de datos. Copia .env.example a .env y rellénalo antes de arrancar.
+name: fittrack
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?define MYSQL_ROOT_PASSWORD en .env}
+      MYSQL_DATABASE: fittrack
+      MYSQL_USER: fittrack
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?define MYSQL_PASSWORD en .env}
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3310}:3306"
+    volumes:
+      - fittrack-mysql:/var/lib/mysql
+    healthcheck:
+      # Por TCP: durante la inicialización MySQL solo atiende por el socket local.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u fittrack -p\"$$MYSQL_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  api:
+    build: .
+    image: fittrack
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__FitTrack: Server=mysql;Database=fittrack;User ID=fittrack;Password=${MYSQL_PASSWORD}
+      FitTrack__MasterKey: ${FITTRACK_MASTER_KEY:?define FITTRACK_MASTER_KEY en .env}
+      FitTrack__Proxies__0: ${FITTRACK_PROXY:-}
+      FitTrack__Sso__Authority: ${SSO_AUTHORITY:?define SSO_AUTHORITY en .env}
+      FitTrack__Sso__ClientId: ${SSO_CLIENT_ID:-fittrack}
+      FitTrack__Sso__ClientSecret: ${SSO_CLIENT_SECRET:?define SSO_CLIENT_SECRET en .env}
+      FitTrack__Strava__ClientId: ${STRAVA_CLIENT_ID:-}
+      FitTrack__Strava__ClientSecret: ${STRAVA_CLIENT_SECRET:-}
+      FitTrack__Strava__Simulated: ${STRAVA_SIMULATED:-false}
+    ports:
+      # Solo en local: para publicarlo, pon delante un proxy con HTTPS.
+      - "127.0.0.1:${FITTRACK_PORT:-8090}:8080"
+volumes:
+  fittrack-mysql:

@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Sin dependencias a propósito: el dominio no conoce la base de datos, la web ni Strava. Un test lo comprueba. -->
+</Project>
