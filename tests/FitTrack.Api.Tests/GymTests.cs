@@ -143,6 +143,19 @@ public class GymTests(ApiFactory api)
     }
 
     [Fact]
+    public async Task Los_basicos_dan_el_peso_maximo_de_cada_sesion()
+    {
+        var http = await api.AthleteAsync();
+        Assert.Empty((await http.ReadAsync("/basicos"))["lifts"]!.AsArray());
+        foreach (var (days, kg) in new[] { (30, 80m), (20, 90m), (10, 85m), (5, 95m) }) await BenchDayAsync(http, days, kg);
+        var bench = Assert.Single((await http.ReadAsync("/basicos"))["lifts"]!.AsArray())!;
+        Assert.Equal(Bench, bench.Text("name"));
+        Assert.Equal([(80m, true), (90m, true), (85m, false), (95m, true)], bench["points"]!.AsArray().Select(p => (p!.Number("weight"), p!["isRecord"]!.GetValue<bool>())));
+        var ids = string.Join(',', Domain.Exercises.BasicLifts.All.Select(id => $"'{id}'"));
+        Assert.Equal(5, await api.QueryAsync<long>($"SELECT COUNT(*) FROM exercises WHERE id IN ({ids}) AND name IN ('Sentadilla trasera con barra', 'Press de banca con barra', 'Peso muerto convencional', 'Press militar con barra', 'Remo con barra')"));
+    }
+
+    [Fact]
     public async Task Superseries_orden_y_notas_desde_la_api()
     {
         var http = await api.AthleteAsync();

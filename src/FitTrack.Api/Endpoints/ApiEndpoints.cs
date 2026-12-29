@@ -23,6 +23,7 @@ public static class ApiEndpoints
         api.MapPut("/perfil", async (ProfileData data, ClaimsPrincipal me, AthleteProfiles use, CancellationToken ct) => { await use.UpdateAsync(me.Id(), data, ct); return Results.NoContent(); });
         api.MapGet("/resumen", (string? zona, ClaimsPrincipal me, Progress use, CancellationToken ct) =>
             use.OverviewAsync(me.Id(), zona is not null && TimeZoneInfo.TryFindSystemTimeZoneById(zona, out var zone) ? zone : TimeZoneInfo.Utc, ct));
+        api.MapGet("/basicos", (ClaimsPrincipal me, Progress use, CancellationToken ct) => use.LiftsAsync(me.Id(), ct));
         api.MapGet("/records", (ClaimsPrincipal me, Progress use, CancellationToken ct) => use.RecordsAsync(me.Id(), ct));
 
         MapExercises(api.MapGroup("/ejercicios"));

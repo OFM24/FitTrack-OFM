@@ -4,6 +4,7 @@ Seguimiento de entrenamientos de gimnasio y running. API en .NET 10, MySQL 8.4 y
 
 - **Gimnasio:** 50 ejercicios de catálogo y los propios, rutinas, series con peso (kg o lb), repeticiones o tiempo, RPE o RIR, tipos de serie y superseries.
 - **Progreso:** volumen por semana y por músculo, 1RM estimado, récords y una propuesta de peso o repeticiones para la próxima vez.
+- **Inicio animado:** el peso de tus levantamientos básicos (sentadilla, banca, peso muerto, press militar y remo) recorre su camino desde la primera sesión.
 - **Running:** carreras a mano o importadas de Strava, con parciales, ritmo, zonas y mejores marcas (1 km, 5 km, 10 km y media maratón).
 
 El modelo de dominio, el esquema de la base de datos y las capas están en [docs/diseno.md](docs/diseno.md).

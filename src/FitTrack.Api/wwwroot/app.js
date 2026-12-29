@@ -1,6 +1,7 @@
 // Panel de FitTrack: acceso, navegación, inicio y perfil.
 import { h, icono, vacio, api, avisar, accion, campo, lista, cifras, numero, fechaCorta, tiempo, leerTiempo, leerNumero, valorRecord, nombreRecord, siCaduca, UNIDADES, MUSCULOS } from './base.js';
 import { columnas, filas } from './graficos.js';
+import { camino } from './camino.js';
 import { paginaEntrenar, paginaHistorial, paginaSesion, paginaRutinas, paginaRutina, paginaEjercicios, paginaEjercicio, paginaRecords } from './gimnasio.js';
 import { paginaCorrer, paginaCarrera } from './correr.js';
 
@@ -60,10 +61,10 @@ async function navegar() {
 }
 
 async function paginaInicio(pintar) {
-  const [resumen, activa] = await Promise.all([api('GET', '/resumen?zona=' + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)), api('GET', '/sesiones/activa')]);
+  const [basicos, resumen, activa] = await Promise.all([api('GET', '/basicos'), api('GET', '/resumen?zona=' + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)), api('GET', '/sesiones/activa')]);
   const semana = resumen.weeks.at(-1), u = UNIDADES[resumen.unit], etiqueta = s => fechaCorta(s.monday + 'T00:00:00');
   const hayPesas = resumen.weeks.some(s => s.volume > 0), hayCarreras = resumen.weeks.some(s => s.kilometers > 0);
-  pintar(h('div', { class: 'fila' }, h('h1', { class: 'crece titular' }, 'Esta semana'), h('a', { class: 'boton', href: '#/correr' }, 'Apuntar carrera'), !activa && h('a', { class: 'boton', href: '#/entrenar' }, 'Entrenar')),
+  pintar(camino(basicos), h('div', { class: 'fila' }, h('h1', { class: 'crece titular' }, 'Esta semana'), h('a', { class: 'boton', href: '#/correr' }, 'Apuntar carrera'), !activa && h('a', { class: 'boton', href: '#/entrenar' }, 'Entrenar')),
     activa && h('div', { class: 'panel relleno fila' }, h('div', { class: 'crece' }, h('strong', {}, activa.name), h('div', { class: 'suave' }, 'Entrenamiento en curso')), h('a', { class: 'boton', href: '#/entrenar' }, 'Seguir')),
     cifras(['Entrenamientos', String(semana.workouts)], ['Volumen', numero(semana.volume, 0), u], ['Carreras', String(semana.runs)], ['Distancia', numero(semana.kilometers), 'km']),
     !hayPesas && !hayCarreras && vacio('pesa', h('p', {}, 'Termina un entrenamiento o apunta una carrera y verás aquí tu progreso de las últimas ocho semanas.')),
