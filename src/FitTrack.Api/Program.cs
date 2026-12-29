@@ -66,6 +66,12 @@ if (options.ApplyMigrations)
 }
 
 if (options.Proxies.Count > 0) app.UseForwardedHeaders();
+if (options.PublicUrl is { } publicUrl)
+    app.Use((http, next) =>
+    {
+        (http.Request.Scheme, http.Request.Host) = (publicUrl.Scheme, HostString.FromUriComponent(publicUrl));
+        return next(http);
+    });
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use((http, next) =>

@@ -15,6 +15,13 @@ public sealed record WeekSummary(DateOnly Monday, int Workouts, decimal Volume, 
 /// <param name="Muscles">Volumen de las últimas cuatro semanas.</param>
 public sealed record Overview(WeightUnit Unit, IReadOnlyList<WeekSummary> Weeks, IReadOnlyList<MuscleVolume> Muscles, IReadOnlyList<RecordView> RecentRecords);
 
+/// <param name="IsRecord">Más peso que en todas las sesiones anteriores.</param>
+public sealed record LiftPoint(DateTime Date, decimal Weight, bool IsRecord);
+
+public sealed record LiftHistory(Guid ExerciseId, string Name, IReadOnlyList<LiftPoint> Points);
+
+public sealed record LiftPaths(WeightUnit Unit, IReadOnlyList<LiftHistory> Lifts);
+
 /// <param name="Current">La mejor de cada tipo y ejercicio.</param>
 /// <param name="History">Todas, de la más reciente a la más antigua.</param>
 public sealed record RecordBook(IReadOnlyList<RecordView> Current, IReadOnlyList<RecordView> History);
@@ -44,6 +51,27 @@ public class Progress(IWorkoutRepository workouts, IRunRepository runs, IExercis
             last is null ? null : SuggestionView.Of(ProgressiveOverload.Suggest(last, exercise)));
 
         decimal? In(decimal? kilograms) => kilograms is { } kg ? Totals.In(unit, kg) : null;
+    }
+
+    /// <summary>El peso máximo de cada sesión en los levantamientos básicos. Omite los que no se han hecho.</summary>
+    public async Task<LiftPaths> LiftsAsync(CoreUserId user, CancellationToken ct = default)
+    {
+        var unit = (await athletes.GetAsync(user, ct)).PreferredUnit;
+        var basics = await exercises.GetAsync(user, BasicLifts.All, ct);
+        var lifts = new List<LiftHistory>();
+        foreach (var id in BasicLifts.All.Where(basics.ContainsKey))
+        {
+            var (points, best) = (new List<LiftPoint>(), 0m);
+            foreach (var session in await workouts.CompletedWithAsync(user, id, ct))
+            {
+                var top = session.Entries.Where(e => e.ExerciseId == id).SelectMany(e => e.Sets).Where(s => s.IsEffective).Max(s => s.Weight?.Kilograms) ?? 0;
+                if (top == 0) continue;
+                points.Add(new(session.StartedAt, Totals.In(unit, top), top > best));
+                best = Math.Max(best, top);
+            }
+            if (points.Count > 0) lifts.Add(new(id, basics[id].Name, points));
+        }
+        return new(unit, lifts);
     }
 
     public async Task<RecordBook> RecordsAsync(CoreUserId user, CancellationToken ct = default)

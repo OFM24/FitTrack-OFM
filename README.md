@@ -4,6 +4,7 @@ Seguimiento de entrenamientos de gimnasio y running. API en .NET 10, MySQL 8.4 y
 
 - **Gimnasio:** 50 ejercicios de catálogo y los propios, rutinas, series con peso (kg o lb), repeticiones o tiempo, RPE o RIR, tipos de serie y superseries.
 - **Progreso:** volumen por semana y por músculo, 1RM estimado, récords y una propuesta de peso o repeticiones para la próxima vez.
+- **Inicio animado:** el peso de tus levantamientos básicos (sentadilla, banca, peso muerto, press militar y remo) recorre su camino desde la primera sesión.
 - **Running:** carreras a mano o importadas de Strava, con parciales, ritmo, zonas y mejores marcas (1 km, 5 km, 10 km y media maratón).
 
 El modelo de dominio, el esquema de la base de datos y las capas están en [docs/diseno.md](docs/diseno.md).
@@ -49,6 +50,37 @@ Para dar acceso a alguien: asigna FitTrack a su empresa y, en la ficha del usuar
 - `InicioUri`, `ExigeRol` y `Roles` necesitan una versión de SSO-OFM con el lanzador de aplicaciones. Con una anterior, crea el rol a mano en la ficha de la aplicación. FitTrack lo exige igualmente, pero la aplicación no aparecerá en el inicio del SSO.
 - La sesión dura 2 horas (`FitTrack:SessionMinutes`) y se renueva pasando por el SSO. Ese es el tiempo máximo que sigue dentro quien pierde el rol. Cerrar la sesión en el SSO la cierra también aquí.
 - Aquí solo se guarda el GUID del usuario en `CORE`. Su nombre, su email y sus credenciales no se copian.
+
+## Desplegar con ZeroDeployer
+
+[ZeroDeployer-OFM](https://github.com/OFM24/ZeroDeployer-OFM) la construye y la levanta sin cortes, y lee su configuración de [AppConfig-OFM](https://github.com/OFM24/AppConfig-OFM) en cada despliegue. Hace falta una versión de ZeroDeployer que admita `AppConfigUrl`.
+
+1. Arranca solo la base de datos: `docker compose up -d mysql`. Crea la red `fittrack_default`.
+2. En AppConfig, crea el proyecto `fittrack`, publica estos valores en `prod` y crea ahí una API key de lectura:
+
+   | Clave | Tipo | Valor |
+   | --- | --- | --- |
+   | `ConnectionStrings:FitTrack` | Secreto | `Server=mysql;Database=fittrack;User ID=fittrack;Password=<contraseña>` |
+   | `FitTrack:MasterKey` | Secreto | `openssl rand -base64 32` |
+   | `FitTrack:PublicUrl` | Texto | `https://fittrack.example.com/` |
+   | `FitTrack:Proxies` | JSON | `["172.16.0.0/12"]` |
+   | `FitTrack:Sso:Authority` | Texto | `https://sso.example.com/` |
+   | `FitTrack:Sso:ClientId` | Texto | `fittrack` |
+   | `FitTrack:Sso:ClientSecret` | Secreto | El del cliente registrado en el SSO |
+   | `FitTrack:Sso:CaCertificate` | Texto | Solo si el certificado del SSO es de una autoridad propia: el de ella, en base64 y en una línea |
+   | `FitTrack:Strava:ClientId`, `FitTrack:Strava:ClientSecret` | Texto, Secreto | Opcionales |
+
+3. Añade la aplicación a `aplicaciones.json` de ZeroDeployer, con la key en su `.env`:
+
+   ```json
+   {
+     "Nombre": "fittrack", "Repositorio": "OFM24/FitTrack-OFM", "TokenGit": "${GIT_TOKEN}",
+     "Dominios": [ "fittrack.example.com" ], "Redes": [ "fittrack_default" ], "SaludTimeoutSegundos": 90, "EsperarTests": true,
+     "AppConfigUrl": "https://config.example.com", "AppConfigKey": "${FITTRACK_APPCONFIG_KEY}"
+   }
+   ```
+
+Un cambio en AppConfig se aplica en el siguiente despliegue. Durante unos segundos conviven dos versiones con la misma base de datos: los scripts nuevos deben servir para las dos.
 
 ## Strava
 

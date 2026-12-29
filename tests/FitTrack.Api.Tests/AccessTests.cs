@@ -1,5 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Web;
+using FitTrack.Api.Security;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.AspNetCore.Server.Kestrel.Https;
 using static System.Net.HttpStatusCode;
 
 namespace FitTrack.Api.Tests;
@@ -68,6 +76,50 @@ public class AccessTests(ApiFactory api)
         await http.PutAsJsonAsync("/api/perfil", new { preferredUnit = "Kg" }).JsonAsync();
         Assert.Null((await http.ReadAsync("/perfil"))["bodyWeight"]);
         Assert.Equal(BadRequest, await http.PutAsJsonAsync("/api/perfil", new { preferredUnit = "Piedras" }).StatusAsync());
+    }
+
+    [Fact]
+    public async Task Las_direcciones_de_vuelta_usan_la_publica_aunque_el_proxy_la_pierda()
+    {
+        await using var other = api.With(new() { ["FitTrack:PublicUrl"] = "https://fit.example.com:7443/" });
+        var go = await other.Anonymous().GetAsync("/api/sso/entrar");
+        Assert.Equal("https://fit.example.com:7443/api/sso/vuelta", HttpUtility.ParseQueryString(go.Headers.Location!.Query)["redirect_uri"]);
+    }
+
+    [Fact]
+    public async Task Con_una_autoridad_propia_solo_se_acepta_lo_que_ella_firma()
+    {
+        using var authority = Certificate("CN=Autoridad de prueba", null);
+        using var other = Certificate("CN=Otra autoridad", null);
+        using var server = Certificate("CN=localhost", authority);
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseKestrelHttpsConfiguration().ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0, l => l.UseHttps(server)));
+        await using var app = builder.Build();
+        app.MapGet("/", () => "ok");
+        await app.StartAsync();
+        var url = $"https://localhost:{new Uri(app.Urls.Single()).Port}/";
+        async Task<string> Get(string ca) { using var http = new HttpClient(SsoAccess.Trusting(ca)); return await http.GetStringAsync(url); }
+
+        Assert.Equal("ok", await Get(authority.ExportCertificatePem()));
+        Assert.Equal("ok", await Get(Convert.ToBase64String(authority.RawData))); // En una línea, como cabe en una variable de entorno.
+        await Assert.ThrowsAsync<HttpRequestException>(() => Get(other.ExportCertificatePem()));
+        Assert.Throws<InvalidOperationException>(() => SsoAccess.Trusting("no es un certificado"));
+    }
+
+    private static X509Certificate2 Certificate(string name, X509Certificate2? issuer)
+    {
+        using var key = RSA.Create(2048);
+        var request = new CertificateRequest(name, key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(issuer is null, false, 0, true));
+        var from = DateTimeOffset.UtcNow.AddDays(-1);
+        var to = issuer?.NotAfter ?? DateTimeOffset.UtcNow.AddDays(1);
+        if (issuer is null) return request.CreateSelfSigned(from, to);
+        var names = new SubjectAlternativeNameBuilder();
+        names.AddDnsName("localhost");
+        request.CertificateExtensions.Add(names.Build());
+        using var signed = request.Create(issuer, from, to, [1, 2, 3, 4]);
+        using var withKey = signed.CopyWithPrivateKey(key);
+        return X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pkcs12), null); // Windows no usa claves efímeras en TLS.
     }
 
     [Fact]

@@ -4,7 +4,7 @@
 @font-face { font-family: Nunito; src: url(fuentes/nunito.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
 @font-face { font-family: "JetBrains Mono"; src: url(fuentes/jetbrains-mono.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
 :root {
-  color-scheme: light;
+  color-scheme: only light; /* "only": que el modo oscuro automático del navegador no cambie los colores. */
   --crema: #FFE3C3; --crema-clara: #FFF4E8; --arena: #E8C9A6; --burdeos: #73001C; --burdeos-hondo: #3D000F;
   --suave: #743A42; --linea-campo: #9C5A5F; --cambio: #F6D5B1; --peligro: #B3261E;
   --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
@@ -173,3 +173,18 @@ details > summary { cursor: pointer; color: var(--burdeos); font-size: .875rem; 
   body:has(#descanso:not([hidden])) #avisos { bottom: 6.5rem; } #avisos { bottom: 1.5rem; } .barra .crece { flex-basis: auto; } .barra button { padding-inline: .9rem; }
 }
 .selector select { height: auto; padding: .5rem; border-radius: 1rem; } .selector option { padding: .4rem .6rem; border-radius: .5rem; }
+
+/* El camino de los básicos: crema sobre burdeos, como en el acceso. */
+.camino { position: relative; margin: 0; padding: 1.5rem 1.5rem 1rem; background: var(--burdeos); border-color: var(--burdeos); color: var(--crema); overflow: hidden; }
+.camino h2 { color: inherit; } .camino .pequeno { opacity: .85; }
+.camino > svg { display: block; width: 100%; height: clamp(17rem, 38vw, 25rem); margin-top: .5rem; touch-action: pan-y; cursor: ew-resize; border-radius: .5rem; }
+.camino > svg text { fill: var(--crema); font-size: 12px; } .camino > svg .guia { stroke: var(--crema); opacity: .16; } .camino > svg .eje { opacity: .75; }
+.camino .via { fill: none; stroke: var(--crema); opacity: .14; stroke-width: 2; } .camino .recorrido { fill: none; stroke: var(--crema); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.camino .hito { fill: var(--burdeos); stroke: var(--crema); stroke-width: 1.5; transition: opacity .2s ease-out; }
+.camino .disco > :first-child { fill: var(--crema); stroke: var(--burdeos); stroke-width: 2; } .camino .disco path { stroke: var(--burdeos); stroke-width: 2; stroke-linecap: round; } .camino .disco circle:last-child { fill: var(--burdeos); }
+.camino .onda { fill: none; stroke: var(--crema); stroke-width: 2; }
+.camino .nombre { font-size: 13px; paint-order: stroke; stroke: var(--burdeos); stroke-width: 5px; stroke-linejoin: round; } .camino .nombre .kilos { font-weight: 700; font-variant-numeric: tabular-nums; }
+.camino .hoy { stroke: var(--crema); opacity: .4; stroke-dasharray: 2 4; }
+.camino :is(button, summary) { color: var(--crema); } .camino button { border-color: var(--crema); } .camino button:hover:not(:disabled) { background: var(--burdeos-hondo); } .camino :focus-visible { outline-color: var(--crema); }
+.camino .etiqueta { border-color: var(--crema); } .camino table { margin-top: .5rem; } .camino :is(th, td) { color: inherit; border-color: rgb(255 227 195 / .25); }
+@media (max-width: 767px) { .camino { padding: 1.25rem 1rem .75rem; } .camino .nombre { font-size: 12px; } }
