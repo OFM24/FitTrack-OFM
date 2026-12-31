@@ -7,7 +7,12 @@ using FitTrack.Domain.Workouts;
 namespace FitTrack.Application;
 
 /// <summary>Las sesiones tal como se enseñan. Solo lee: los cambios son de <see cref="WorkoutTracking"/>.</summary>
-public class WorkoutViews(IWorkoutRepository workouts, IExerciseRepository exercises, IRecordRepository records, IAthleteRepository athletes)
+public class WorkoutViews(
+    IWorkoutRepository workouts,
+    IExerciseRepository exercises,
+    IRecordRepository records,
+    IAthleteRepository athletes
+)
 {
     public async Task<SessionView?> ActiveAsync(CoreUserId user, CancellationToken ct = default) =>
         await workouts.FindActiveAsync(user, ct) is { } session ? await OfAsync(user, session, ct) : null;
@@ -28,31 +33,61 @@ public class WorkoutViews(IWorkoutRepository workouts, IExerciseRepository exerc
     {
         var unit = (await athletes.GetAsync(user, ct)).PreferredUnit;
         var used = await UsedAsync(user, [session], ct);
-        var last = session.Status == WorkoutStatus.InProgress ? await workouts.LastEntriesAsync(user, [.. used.Keys], ct) : new Dictionary<Guid, ExerciseEntry>();
+        var last =
+            session.Status == WorkoutStatus.InProgress
+                ? await workouts.LastEntriesAsync(user, [.. used.Keys], ct)
+                : new Dictionary<Guid, ExerciseEntry>();
         var achieved = session.Status == WorkoutStatus.Completed ? await records.OfSourceAsync(user, session.Id, ct) : [];
         return View(session, unit, used, last, achieved);
     }
 
-    private Task<IReadOnlyDictionary<Guid, Exercise>> UsedAsync(CoreUserId user, IEnumerable<WorkoutSession> sessions, CancellationToken ct) =>
-        exercises.GetAsync(user, [.. sessions.SelectMany(s => s.Entries).Select(e => e.ExerciseId).Distinct()], ct);
+    private Task<IReadOnlyDictionary<Guid, Exercise>> UsedAsync(
+        CoreUserId user,
+        IEnumerable<WorkoutSession> sessions,
+        CancellationToken ct
+    ) => exercises.GetAsync(user, [.. sessions.SelectMany(s => s.Entries).Select(e => e.ExerciseId).Distinct()], ct);
 
     private static SessionView View(
-        WorkoutSession session, WeightUnit unit, IReadOnlyDictionary<Guid, Exercise> used, IReadOnlyDictionary<Guid, ExerciseEntry> last, IReadOnlyList<PersonalRecord> achieved)
+        WorkoutSession session,
+        WeightUnit unit,
+        IReadOnlyDictionary<Guid, Exercise> used,
+        IReadOnlyDictionary<Guid, ExerciseEntry> last,
+        IReadOnlyList<PersonalRecord> achieved
+    )
     {
-        return new(session.Id, session.Name, session.StartedAt, session.FinishedAt, session.Status, session.Notes, session.ReopenReason,
-            unit, Totals.In(unit, VolumeCalculator.Of(session)),
+        return new(
+            session.Id,
+            session.Name,
+            session.StartedAt,
+            session.FinishedAt,
+            session.Status,
+            session.Notes,
+            session.ReopenReason,
+            unit,
+            Totals.In(unit, VolumeCalculator.Of(session)),
             MuscleVolume.Of([session], used, unit),
             [.. session.Entries.Select(e => View(e, unit, used[e.ExerciseId], last.GetValueOrDefault(e.ExerciseId)))],
-            [.. achieved.Select(r => RecordView.Of(r, used, unit))]);
+            [.. achieved.Select(r => RecordView.Of(r, used, unit))]
+        );
     }
 
     private static EntryView View(ExerciseEntry entry, WeightUnit unit, Exercise exercise, ExerciseEntry? last)
     {
         var suggestion = last is null ? null : ProgressiveOverload.Suggest(last, exercise, entry.Target?.Reps);
-        return new(entry.Id, entry.ExerciseId, exercise.Name, exercise.PrimaryMuscle, entry.LoadType, entry.Position, entry.Superset,
-            TargetView.Of(entry.Target), entry.Notes, Totals.In(unit, VolumeCalculator.Of(entry)),
+        return new(
+            entry.Id,
+            entry.ExerciseId,
+            exercise.Name,
+            exercise.PrimaryMuscle,
+            entry.LoadType,
+            entry.Position,
+            entry.Superset,
+            TargetView.Of(entry.Target),
+            entry.Notes,
+            Totals.In(unit, VolumeCalculator.Of(entry)),
             [.. entry.Sets.Select(SetView.Of)],
             last is null ? null : [.. last.Sets.Select(SetView.Of)],
-            SuggestionView.Of(suggestion));
+            SuggestionView.Of(suggestion)
+        );
     }
 }

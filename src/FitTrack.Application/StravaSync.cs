@@ -13,11 +13,21 @@ public sealed record StravaStatus(bool Available, bool Simulated, bool Connected
 public sealed record SyncResult(int Imported, int Updated, int Skipped, bool RateLimited);
 
 /// <summary>Conecta con Strava e importa carreras. Repetirlo no duplica nada.</summary>
-public class StravaSync(IStravaGateway strava, IStravaConnectionRepository connections, IRunRepository runs, ISecretProtector protector, IUnitOfWork unit, TimeProvider clock, ILogger<StravaSync> log)
+public class StravaSync(
+    IStravaGateway strava,
+    IStravaConnectionRepository connections,
+    IRunRepository runs,
+    ISecretProtector protector,
+    IUnitOfWork unit,
+    TimeProvider clock,
+    ILogger<StravaSync> log
+)
 {
     private static readonly TimeSpan FirstImport = TimeSpan.FromDays(730);
+
     /// <summary>Se relee lo reciente: hay relojes que suben las carreras días después, y títulos o distancias que se corrigen.</summary>
     private static readonly TimeSpan Overlap = TimeSpan.FromDays(14);
+
     /// <summary>Cada carrera cuesta una petición y el cupo es de toda la aplicación: las demás esperan a la siguiente.</summary>
     private const int SplitsPerSync = 30;
 
@@ -39,11 +49,16 @@ public class StravaSync(IStravaGateway strava, IStravaConnectionRepository conne
         EnsureConfigured();
         var tokens = await strava.ExchangeAsync(code, ct);
         var canRead = (tokens.Scopes ?? grantedScopes).Any(s => s is "activity:read" or "activity:read_all");
-        if (!canRead) throw new DomainException("Strava no ha dado permiso para leer tus actividades. Conéctala de nuevo y deja marcada esa casilla.");
+        if (!canRead)
+            throw new DomainException(
+                "Strava no ha dado permiso para leer tus actividades. Conéctala de nuevo y deja marcada esa casilla."
+            );
         var athlete = tokens.AthleteId ?? throw new StravaUnavailableException("Strava no ha indicado de quién es la cuenta.");
         var (access, refresh) = Protect(user, tokens);
-        if (await connections.FindAsync(user, ct) is { } existing) existing.Reconnect(athlete, access, refresh, tokens.ExpiresAt);
-        else connections.Add(new StravaConnection(user, athlete, access, refresh, tokens.ExpiresAt, clock.Now()));
+        if (await connections.FindAsync(user, ct) is { } existing)
+            existing.Reconnect(athlete, access, refresh, tokens.ExpiresAt);
+        else
+            connections.Add(new StravaConnection(user, athlete, access, refresh, tokens.ExpiresAt, clock.Now()));
         await unit.SaveAsync(ct);
     }
 
@@ -51,9 +66,15 @@ public class StravaSync(IStravaGateway strava, IStravaConnectionRepository conne
     {
         if (await connections.FindAsync(user, ct) is { } connection)
         {
-            try { await strava.RevokeAsync(protector.Unprotect(connection.RefreshToken, Context(user)), ct); }
+            try
+            {
+                await strava.RevokeAsync(protector.Unprotect(connection.RefreshToken, Context(user)), ct);
+            }
             // Si Strava no responde, aquí se olvida igual; el usuario puede retirar el permiso desde su cuenta.
-            catch (DomainException ex) { log.LogWarning(ex, "Strava no ha confirmado la retirada del permiso."); }
+            catch (DomainException ex)
+            {
+                log.LogWarning(ex, "Strava no ha confirmado la retirada del permiso.");
+            }
             connections.Remove(connection);
         }
         if (deleteRuns)
@@ -87,13 +108,22 @@ public class StravaSync(IStravaGateway strava, IStravaConnectionRepository conne
             await unit.SaveAsync(ct);
             await AttachSplitsAsync(user, token, ct);
         }
-        catch (StravaRateLimitException) { return result with { RateLimited = true }; }
+        catch (StravaRateLimitException)
+        {
+            return result with { RateLimited = true };
+        }
         return result;
     }
 
     /// <summary>Guarda una página de carreras.</summary>
     /// <returns>Lo que llevaba la sincronización más lo de esta página.</returns>
-    private async Task<SyncResult> ImportAsync(CoreUserId user, IReadOnlyList<StravaRun> found, SyncResult soFar, DateTime now, CancellationToken ct)
+    private async Task<SyncResult> ImportAsync(
+        CoreUserId user,
+        IReadOnlyList<StravaRun> found,
+        SyncResult soFar,
+        DateTime now,
+        CancellationToken ct
+    )
     {
         var (imported, updated, skipped) = (0, 0, 0);
         var known = await runs.ByExternalIdAsync(user, [.. found.Select(r => r.ExternalId)], ct);
@@ -101,13 +131,21 @@ public class StravaSync(IStravaGateway strava, IStravaConnectionRepository conne
         {
             try
             {
-                var metrics = new RunMetrics(run.StartedAt, new Distance(run.Meters), new Duration(run.MovingSeconds), run.ElevationGain, run.AverageHeartRate, run.MaxHeartRate);
+                var metrics = new RunMetrics(
+                    run.StartedAt,
+                    new Distance(run.Meters),
+                    new Duration(run.MovingSeconds),
+                    run.ElevationGain,
+                    run.AverageHeartRate,
+                    run.MaxHeartRate
+                );
                 if (!known.TryGetValue(run.ExternalId, out var existing))
                 {
                     runs.Add(RunningActivity.ImportFromStrava(user, run.ExternalId, Shorten(run.Title), run.Type, metrics, now));
                     imported++;
                 }
-                else if (existing.DiscardedAt is null && existing.Refresh(metrics, now)) updated++;
+                else if (existing.DiscardedAt is null && existing.Refresh(metrics, now))
+                    updated++;
             }
             catch (DomainException ex)
             {
@@ -130,19 +168,26 @@ public class StravaSync(IStravaGateway strava, IStravaConnectionRepository conne
         {
             foreach (var run in pending)
             {
-                try { run.AttachSplits(await strava.GetSplitsAsync(token, run.ExternalActivityId!, ct)); }
+                try
+                {
+                    run.AttachSplits(await strava.GetSplitsAsync(token, run.ExternalActivityId!, ct));
+                }
                 catch (DomainException ex) when (ex is not (StravaUnavailableException or StravaAuthorizationException))
                 {
                     run.AttachSplits([]); // Parciales incoherentes: vale sin ellos.
                 }
             }
         }
-        finally { await unit.SaveAsync(CancellationToken.None); }
+        finally
+        {
+            await unit.SaveAsync(CancellationToken.None);
+        }
     }
 
     private async Task<string> AccessTokenAsync(CoreUserId user, StravaConnection connection, DateTime now, CancellationToken ct)
     {
-        if (!connection.NeedsRenewal(now)) return protector.Unprotect(connection.AccessToken, Context(user));
+        if (!connection.NeedsRenewal(now))
+            return protector.Unprotect(connection.AccessToken, Context(user));
         var tokens = await strava.RefreshAsync(protector.Unprotect(connection.RefreshToken, Context(user)), ct);
         var (access, refresh) = Protect(user, tokens);
         connection.Renew(access, refresh, tokens.ExpiresAt);
@@ -150,12 +195,17 @@ public class StravaSync(IStravaGateway strava, IStravaConnectionRepository conne
         return tokens.AccessToken;
     }
 
-    private (string Access, string Refresh) Protect(CoreUserId user, StravaTokens t) => (protector.Protect(t.AccessToken, Context(user)), protector.Protect(t.RefreshToken, Context(user)));
+    private (string Access, string Refresh) Protect(CoreUserId user, StravaTokens t) =>
+        (protector.Protect(t.AccessToken, Context(user)), protector.Protect(t.RefreshToken, Context(user)));
+
     private static string Context(CoreUserId user) => $"strava|{user}";
-    private static string? Shorten(string? title) => title?.Trim() is { Length: > RunningActivity.TitleMax } t ? t[..RunningActivity.TitleMax] : title;
+
+    private static string? Shorten(string? title) =>
+        title?.Trim() is { Length: > RunningActivity.TitleMax } t ? t[..RunningActivity.TitleMax] : title;
 
     private void EnsureConfigured()
     {
-        if (!strava.IsConfigured) throw new DomainException("La conexión con Strava no está configurada en este servidor.");
+        if (!strava.IsConfigured)
+            throw new DomainException("La conexión con Strava no está configurada en este servidor.");
     }
 }

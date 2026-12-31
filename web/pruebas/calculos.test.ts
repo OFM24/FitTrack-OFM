@@ -8,7 +8,11 @@ import { duracion } from '../src/gimnasio/Sesion';
 import { leerZonas } from '../src/paginas/Perfil';
 import { deCampo, leerNumero, leerTiempo, medida, nombreRecord, paraCampo, tiempo, valorRecord } from '../src/textos';
 
-const formulario = (pares: [string, string][]) => { const f = new FormData(); pares.forEach(([k, v]) => f.append(k, v)); return f; };
+const formulario = (pares: [string, string][]) => {
+  const f = new FormData();
+  pares.forEach(([k, v]) => f.append(k, v));
+  return f;
+};
 
 test('los tiempos y los números se leen como se escriben', () => {
   expect([tiempo(59), tiempo(600), tiempo(3725)]).toEqual(['0:59', '10:00', '1:02:05']);
@@ -27,13 +31,31 @@ test('las series y las marcas se escriben según lo que miden', () => {
   const r = { kind: 'EstimatedOneRepMax', exerciseName: 'Banca', value: 100.04, unit: 'Kg' } as RecordView;
   expect([nombreRecord(r), valorRecord(r)]).toEqual(['Banca: 1RM estimado', '100 kg']);
   expect(valorRecord({ ...r, kind: 'Fastest5K', value: 1500 })).toBe('25:00');
-  expect([duracion('2026-01-01T10:00:00Z', '2026-01-01T10:00:20Z'), duracion('2026-01-01T10:00:00Z', '2026-01-01T11:05:00Z')]).toEqual(['menos de 1 min', '1 h 5 min']);
+  expect([duracion('2026-01-01T10:00:00Z', '2026-01-01T10:00:20Z'), duracion('2026-01-01T10:00:00Z', '2026-01-01T11:05:00Z')]).toEqual([
+    'menos de 1 min',
+    '1 h 5 min'
+  ]);
 });
 
 test('una rutina guarda repeticiones o tiempo, no las dos cosas', () => {
-  const f: Fila = { clave: 0, id: 'x', nombre: 'Plancha', carga: 'Time', superserie: '2', series: '3', minimo: '8', maximo: '12', tiempo: '1:30', descanso: '' };
+  const f: Fila = {
+    clave: 0,
+    id: 'x',
+    nombre: 'Plancha',
+    carga: 'Time',
+    superserie: '2',
+    series: '3',
+    minimo: '8',
+    maximo: '12',
+    tiempo: '1:30',
+    descanso: ''
+  };
   expect(aDatos(f)).toEqual({ exerciseId: 'x', superset: 2, target: { sets: 3, restSeconds: 0, holdSeconds: 90 } });
-  expect(aDatos({ ...f, carga: 'Barbell', superserie: '', descanso: '2:00' })).toEqual({ exerciseId: 'x', superset: null, target: { sets: 3, restSeconds: 120, repMin: 8, repMax: 12 } });
+  expect(aDatos({ ...f, carga: 'Barbell', superserie: '', descanso: '2:00' })).toEqual({
+    exerciseId: 'x',
+    superset: null,
+    target: { sets: 3, restSeconds: 120, repMin: 8, repMax: 12 }
+  });
 });
 
 test('las zonas van completas o vacías', () => {
@@ -44,14 +66,42 @@ test('las zonas van completas o vacías', () => {
 });
 
 test('una carrera lleva sus parciales en metros', () => {
-  const m = leerMedidas(formulario([['inicio', '2026-01-01T10:00'], ['km', '10,55'], ['tiempo', '52:10'], ['desnivel', ''], ['media', '150'], ['maxima', ''], ['pkm', '1'], ['ptiempo', '5:00'], ['pkm', '0,4'], ['ptiempo', '2:00']]));
-  expect(m).toMatchObject({ meters: 10550, seconds: 3130, elevationGain: null, averageHeartRate: 150, maxHeartRate: null, splits: [{ meters: 1000, seconds: 300 }, { meters: 400, seconds: 120 }] });
+  const m = leerMedidas(
+    formulario([
+      ['inicio', '2026-01-01T10:00'],
+      ['km', '10,55'],
+      ['tiempo', '52:10'],
+      ['desnivel', ''],
+      ['media', '150'],
+      ['maxima', ''],
+      ['pkm', '1'],
+      ['ptiempo', '5:00'],
+      ['pkm', '0,4'],
+      ['ptiempo', '2:00']
+    ])
+  );
+  expect(m).toMatchObject({
+    meters: 10550,
+    seconds: 3130,
+    elevationGain: null,
+    averageHeartRate: 150,
+    maxHeartRate: null,
+    splits: [
+      { meters: 1000, seconds: 300 },
+      { meters: 400, seconds: 120 }
+    ]
+  });
   expect(resumenStrava({ imported: 1, updated: 2, skipped: 0, rateLimited: false })).toBe('Strava: 1 nueva, 2 actualizadas.');
   expect(resumenStrava({ imported: 0, updated: 0, skipped: 0, rateLimited: false })).toBe('Strava: todo al día.');
 });
 
 test('el camino pasa por cada sesión y no inventa pesos entre ellas', () => {
-  const puntos = [{ x: 0, y: 100 }, { x: 50, y: 60 }, { x: 80, y: 60 }, { x: 120, y: 90 }];
+  const puntos = [
+    { x: 0, y: 100 },
+    { x: 50, y: 60 },
+    { x: 80, y: 60 },
+    { x: 120, y: 90 }
+  ];
   const muestras = trazar(puntos);
   for (const p of puntos) expect(enX(muestras, p.x).y).toBeCloseTo(p.y);
   expect(Math.min(...muestras.map(m => m.y))).toBeCloseTo(60);
@@ -62,8 +112,27 @@ test('el camino pasa por cada sesión y no inventa pesos entre ellas', () => {
 });
 
 test('dos sesiones del mismo día se quedan en la de más peso', () => {
-  const [l] = preparar({ unit: 'Kg', lifts: [{ exerciseId: 'x', name: 'Press de banca con barra', points: [{ date: '2026-01-01T09:00:00Z', weight: 90, isRecord: true }, { date: '2026-01-01T12:00:00Z', weight: 80, isRecord: false }, { date: '2026-01-05T09:00:00Z', weight: 85, isRecord: false }] }] });
-  expect(l).toMatchObject({ nombre: 'Banca', puntos: [{ kilos: 90, record: true }, { kilos: 85, record: false }] });
+  const [l] = preparar({
+    unit: 'Kg',
+    lifts: [
+      {
+        exerciseId: 'x',
+        name: 'Press de banca con barra',
+        points: [
+          { date: '2026-01-01T09:00:00Z', weight: 90, isRecord: true },
+          { date: '2026-01-01T12:00:00Z', weight: 80, isRecord: false },
+          { date: '2026-01-05T09:00:00Z', weight: 85, isRecord: false }
+        ]
+      }
+    ]
+  });
+  expect(l).toMatchObject({
+    nombre: 'Banca',
+    puntos: [
+      { kilos: 90, record: true },
+      { kilos: 85, record: false }
+    ]
+  });
   expect(preparar(ejemplo()).every(x => x.puntos.length === 14)).toBe(true);
 });
 

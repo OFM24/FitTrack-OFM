@@ -95,8 +95,21 @@ function Paisaje({ escena, dibujo }: { escena: Escena; dibujo: Dibujo }) {
           </text>
         </g>
       ))}
-      <line ref={n => { dibujo.hoy = n; }} className="hoy" y1={ARRIBA} y2={alto - ABAJO} />
-      <text ref={n => { dibujo.cuando = n; }} y={alto - 8} textAnchor="middle" />
+      <line
+        ref={n => {
+          dibujo.hoy = n;
+        }}
+        className="hoy"
+        y1={ARRIBA}
+        y2={alto - ABAJO}
+      />
+      <text
+        ref={n => {
+          dibujo.cuando = n;
+        }}
+        y={alto - 8}
+        textAnchor="middle"
+      />
       {vias.map(v => (
         <path key={v.nombre} className="via" d={v.d} />
       ))}
@@ -104,24 +117,67 @@ function Paisaje({ escena, dibujo }: { escena: Escena; dibujo: Dibujo }) {
         const piezas = (dibujo.piezas[i] ??= { hitos: [], vistos: -1 });
         return (
           <g key={v.nombre}>
-            <path ref={n => { piezas.recorrido = n; }} className="recorrido" d={v.d} strokeDasharray={`${v.total} ${v.total + 10}`} />
-            {v.puntos.map((h, k) => v.conHitos && h.record && k > 0 && (
-              <circle key={h.t} ref={n => { piezas.hitos[k] = n; }} className="hito" cx={x(h.t)} cy={y(h.kilos)} r={3.5} />
-            ))}
+            <path
+              ref={n => {
+                piezas.recorrido = n;
+              }}
+              className="recorrido"
+              d={v.d}
+              strokeDasharray={`${v.total} ${v.total + 10}`}
+            />
+            {v.puntos.map(
+              (h, k) =>
+                v.conHitos &&
+                h.record &&
+                k > 0 && (
+                  <circle
+                    key={h.t}
+                    ref={n => {
+                      piezas.hitos[k] = n;
+                    }}
+                    className="hito"
+                    cx={x(h.t)}
+                    cy={y(h.kilos)}
+                    r={3.5}
+                  />
+                )
+            )}
           </g>
         );
       })}
-      <g ref={n => { dibujo.ondas = n; }} />
+      <g
+        ref={n => {
+          dibujo.ondas = n;
+        }}
+      />
       {vias.map((v, i) => (
-        <g key={v.nombre} ref={n => { dibujo.piezas[i]!.disco = n; }} className="disco">
+        <g
+          key={v.nombre}
+          ref={n => {
+            dibujo.piezas[i]!.disco = n;
+          }}
+          className="disco"
+        >
           <circle r={RADIO} />
           <path d={`M0 ${4 - RADIO}V-6M0 ${RADIO - 4}V6`} />
           <circle r={3} />
         </g>
       ))}
       {vias.map((v, i) => (
-        <text key={v.nombre} ref={n => { dibujo.piezas[i]!.nombre = n; }} className="nombre">
-          {v.nombre} <tspan ref={n => { dibujo.piezas[i]!.cifra = n; }} className="kilos" />
+        <text
+          key={v.nombre}
+          ref={n => {
+            dibujo.piezas[i]!.nombre = n;
+          }}
+          className="nombre"
+        >
+          {v.nombre}{' '}
+          <tspan
+            ref={n => {
+              dibujo.piezas[i]!.cifra = n;
+            }}
+            className="kilos"
+          />
         </text>
       ))}
     </>

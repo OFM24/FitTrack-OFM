@@ -12,7 +12,9 @@ namespace FitTrack.Api.Security;
 /// </summary>
 public class AccessSessions(Sessions sessions, IOptions<FitTrackOptions> options, IHostEnvironment environment)
 {
-    public const string Scheme = "Session", Cookie = "fittrack", NameCookie = "fittrack-nombre";
+    public const string Scheme = "Session",
+        Cookie = "fittrack",
+        NameCookie = "fittrack-nombre";
 
     public async Task OpenAsync(HttpContext http, CoreUserId user, string? name, string? ssoSession)
     {
@@ -25,22 +27,36 @@ public class AccessSessions(Sessions sessions, IOptions<FitTrackOptions> options
 
     public async Task CloseAsync(HttpContext http)
     {
-        if (http.Request.Cookies[Cookie] is { Length: > 0 } value) await sessions.CloseAsync(value, http.RequestAborted);
+        if (http.Request.Cookies[Cookie] is { Length: > 0 } value)
+            await sessions.CloseAsync(value, http.RequestAborted);
         http.Response.Cookies.Delete(Cookie, CookieOptions(null));
         http.Response.Cookies.Delete(NameCookie, CookieOptions(null));
     }
 
     // Lax, y no Strict: al volver de Strava el navegador debe enviarla. Los cambios exigen además una cabecera propia.
-    private CookieOptions CookieOptions(TimeSpan? length) => new() { HttpOnly = true, SameSite = SameSiteMode.Lax, Secure = !environment.IsDevelopment(), Path = "/", MaxAge = length };
+    private CookieOptions CookieOptions(TimeSpan? length) =>
+        new()
+        {
+            HttpOnly = true,
+            SameSite = SameSiteMode.Lax,
+            Secure = !environment.IsDevelopment(),
+            Path = "/",
+            MaxAge = length,
+        };
 }
 
-public class SessionHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory log, UrlEncoder encoder, Sessions sessions) : AuthenticationHandler<AuthenticationSchemeOptions>(options, log, encoder)
+public class SessionHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory log, UrlEncoder encoder, Sessions sessions)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, log, encoder)
 {
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (Request.Cookies[AccessSessions.Cookie] is not { Length: > 0 } value) return AuthenticateResult.NoResult();
-        if (await sessions.FindAsync(value, Context.RequestAborted) is not { } user) return AuthenticateResult.Fail("Sesión caducada.");
-        return AuthenticateResult.Success(new(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, user.ToString())], Scheme.Name)), Scheme.Name));
+        if (Request.Cookies[AccessSessions.Cookie] is not { Length: > 0 } value)
+            return AuthenticateResult.NoResult();
+        if (await sessions.FindAsync(value, Context.RequestAborted) is not { } user)
+            return AuthenticateResult.Fail("Sesión caducada.");
+        return AuthenticateResult.Success(
+            new(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, user.ToString())], Scheme.Name)), Scheme.Name)
+        );
     }
 }
 

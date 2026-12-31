@@ -7,7 +7,9 @@ const ACCESO: Record<string, string> = {
   error: 'No se ha podido entrar con el SSO. Prueba otra vez.'
 };
 const STRAVA: Record<string, [texto: string, error: boolean]> = {
-  'strava-conectado': ['Strava conectado.', false], 'strava-cancelado': ['No se ha conectado Strava.', false], 'strava-error': ['No se ha podido conectar con Strava. Prueba otra vez.', true],
+  'strava-conectado': ['Strava conectado.', false],
+  'strava-cancelado': ['No se ha conectado Strava.', false],
+  'strava-error': ['No se ha podido conectar con Strava. Prueba otra vez.', true],
   'strava-sin-permiso': ['Strava no ha dado permiso para leer tus actividades. Conéctala de nuevo y deja marcada esa casilla.', true]
 };
 

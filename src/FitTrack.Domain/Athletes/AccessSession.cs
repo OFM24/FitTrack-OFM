@@ -7,7 +7,8 @@ public class AccessSession
 {
     private AccessSession() { }
 
-    public AccessSession(string hash, CoreUserId userId, string? ssoSession, DateTime expiresAt) => (Hash, UserId, SsoSession, ExpiresAt) = (hash, userId, ssoSession, expiresAt);
+    public AccessSession(string hash, CoreUserId userId, string? ssoSession, DateTime expiresAt) =>
+        (Hash, UserId, SsoSession, ExpiresAt) = (hash, userId, ssoSession, expiresAt);
 
     public string Hash { get; private set; } = null!;
     public CoreUserId UserId { get; private set; } = null!;

@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
+
 // Secretos de Docker o Kubernetes montados como ficheros, por ejemplo /run/secrets/FitTrack__MasterKey.
 builder.Configuration.AddKeyPerFile("/run/secrets", optional: true);
 var services = builder.Services;
@@ -20,7 +21,8 @@ var services = builder.Services;
 services.AddOptions<FitTrackOptions>().BindConfiguration("FitTrack").ValidateDataAnnotations().ValidateOnStart();
 var options = builder.Configuration.GetSection("FitTrack").Get<FitTrackOptions>() ?? new();
 options.Proxies.RemoveAll(string.IsNullOrWhiteSpace); // docker-compose pasa vacío lo que no se define.
-if (!options.Sso.IsComplete) throw new InvalidOperationException("FitTrack:Sso necesita Authority (una URL), ClientId y ClientSecret: solo se entra por el SSO.");
+if (!options.Sso.IsComplete)
+    throw new InvalidOperationException("FitTrack:Sso necesita Authority (una URL), ClientId y ClientSecret: solo se entra por el SSO.");
 builder.WebHost.ConfigureKestrel(k =>
 {
     k.AddServerHeader = false;
@@ -32,8 +34,13 @@ services.AddFitTrackApplication();
 services.AddFitTrackStrava(builder.Configuration);
 services.AddSingleton<ISecretProtector, SecretProtector>();
 services.AddScoped<AccessSessions>();
-services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, SessionHandler>(AccessSessions.Scheme, null).AddSso(options, builder.Environment.IsDevelopment());
-services.AddAuthorizationBuilder().AddPolicy(AccessSessions.Scheme, p => p.AddAuthenticationSchemes(AccessSessions.Scheme).RequireAuthenticatedUser());
+services
+    .AddAuthentication()
+    .AddScheme<AuthenticationSchemeOptions, SessionHandler>(AccessSessions.Scheme, null)
+    .AddSso(options, builder.Environment.IsDevelopment());
+services
+    .AddAuthorizationBuilder()
+    .AddPolicy(AccessSessions.Scheme, p => p.AddAuthenticationSchemes(AccessSessions.Scheme).RequireAuthenticatedUser());
 if (options.Proxies.Count > 0)
     services.Configure<ForwardedHeadersOptions>(o =>
     {
@@ -42,7 +49,9 @@ if (options.Proxies.Count > 0)
         o.KnownIPNetworks.Clear();
         o.KnownProxies.Clear();
         foreach (var text in options.Proxies)
-            o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(text.Contains('/') ? text : $"{text}/{IPAddress.Parse(text).GetAddressBytes().Length * 8}"));
+            o.KnownIPNetworks.Add(
+                System.Net.IPNetwork.Parse(text.Contains('/') ? text : $"{text}/{IPAddress.Parse(text).GetAddressBytes().Length * 8}")
+            );
     });
 
 services.AddContract();
@@ -63,27 +72,36 @@ if (options.ApplyMigrations)
 {
     var database = app.Services.GetRequiredService<DataBaseInitializer>();
     // Si arrancan varias instancias a la vez, lo hace una y las demás esperan.
-    await database.EnExclusivaAsync(() => { database.Aplicar(); return Task.CompletedTask; });
+    await database.EnExclusivaAsync(() =>
+    {
+        database.Aplicar();
+        return Task.CompletedTask;
+    });
 }
 
-if (options.Proxies.Count > 0) app.UseForwardedHeaders();
+if (options.Proxies.Count > 0)
+    app.UseForwardedHeaders();
 if (options.PublicUrl is { } publicUrl)
-    app.Use((http, next) =>
-    {
-        (http.Request.Scheme, http.Request.Host) = (publicUrl.Scheme, HostString.FromUriComponent(publicUrl));
-        return next(http);
-    });
+    app.Use(
+        (http, next) =>
+        {
+            (http.Request.Scheme, http.Request.Host) = (publicUrl.Scheme, HostString.FromUriComponent(publicUrl));
+            return next(http);
+        }
+    );
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.Use((http, next) =>
-{
-    var headers = http.Response.Headers;
-    headers.ContentSecurityPolicy = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
-    headers.XContentTypeOptions = "nosniff";
-    headers["Referrer-Policy"] = "no-referrer";
-    headers.CacheControl = http.Request.Path.StartsWithSegments("/api") ? "no-store" : "no-cache";
-    return next(http);
-});
+app.Use(
+    (http, next) =>
+    {
+        var headers = http.Response.Headers;
+        headers.ContentSecurityPolicy = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+        headers.XContentTypeOptions = "nosniff";
+        headers["Referrer-Policy"] = "no-referrer";
+        headers.CacheControl = http.Request.Path.StartsWithSegments("/api") ? "no-store" : "no-cache";
+        return next(http);
+    }
+);
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseRouting();
@@ -92,7 +110,8 @@ app.UseAuthorization();
 app.UseMiddleware<DomainErrors>();
 app.MapApi();
 app.MapSso();
-if (app.Environment.IsDevelopment()) app.MapOpenApi("/contrato.json");
+if (app.Environment.IsDevelopment())
+    app.MapOpenApi("/contrato.json");
 app.MapHealthChecks("/health");
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false }); // El proceso responde, sin mirar la BD.
 app.Run();

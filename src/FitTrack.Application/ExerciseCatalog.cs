@@ -38,11 +38,18 @@ public class ExerciseCatalog(IExerciseRepository exercises, IUnitOfWork unit, Ti
         await unit.SaveAsync(ct);
     }
 
-    private async Task<Exercise> FindAsync(CoreUserId user, Guid id, CancellationToken ct) => await exercises.FindAsync(user, id, ct) ?? throw new NotFoundException("El ejercicio no existe.");
+    private async Task<Exercise> FindAsync(CoreUserId user, Guid id, CancellationToken ct) =>
+        await exercises.FindAsync(user, id, ct) ?? throw new NotFoundException("El ejercicio no existe.");
 
     private async Task SaveAsync(CancellationToken ct)
     {
-        try { await unit.SaveAsync(ct); }
-        catch (ConflictException ex) { throw new ConflictException("Ya tienes un ejercicio con ese nombre, quizá archivado.", ex); }
+        try
+        {
+            await unit.SaveAsync(ct);
+        }
+        catch (ConflictException ex)
+        {
+            throw new ConflictException("Ya tienes un ejercicio con ese nombre, quizá archivado.", ex);
+        }
     }
 }

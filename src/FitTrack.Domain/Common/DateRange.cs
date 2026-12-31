@@ -5,7 +5,8 @@ public sealed record DateRange
 {
     public DateRange(DateTime from, DateTime to)
     {
-        if (to < from) throw new DomainException("La fecha de fin no puede ser anterior a la de inicio.");
+        if (to < from)
+            throw new DomainException("La fecha de fin no puede ser anterior a la de inicio.");
         (From, To) = (from, to);
     }
 

@@ -20,19 +20,33 @@ public static class ServiceExtensions
     public static IServiceCollection AddFitTrackMySql(this IServiceCollection services, IConfiguration configuration)
     {
         var connection = configuration.GetConnectionString(ConnectionName);
-        if (string.IsNullOrWhiteSpace(connection)) throw new InvalidOperationException($"Falta la cadena de conexión 'ConnectionStrings:{ConnectionName}'.");
+        if (string.IsNullOrWhiteSpace(connection))
+            throw new InvalidOperationException($"Falta la cadena de conexión 'ConnectionStrings:{ConnectionName}'.");
 
         // Versión fija en lugar de AutoDetect: así el arranque no depende de que la BD responda.
         var version = new MySqlServerVersion(configuration["FitTrack:MySqlVersion"] ?? "8.4.0");
-        services.AddDbContext<FitTrackDbContext>(o => o.UseMySql(connection, version, m => m.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
+        services.AddDbContext<FitTrackDbContext>(o =>
+            o.UseMySql(connection, version, m => m.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery))
+        );
         services.AddScoped<IUnitOfWork, UnitOfWork>();
-        services.AddScoped<IAthleteRepository, AthleteRepository>().AddScoped<IExerciseRepository, ExerciseRepository>().AddScoped<ITemplateRepository, TemplateRepository>()
-            .AddScoped<IWorkoutRepository, WorkoutRepository>().AddScoped<IRunRepository, RunRepository>().AddScoped<IRecordRepository, RecordRepository>()
-            .AddScoped<IStravaConnectionRepository, StravaConnectionRepository>().AddScoped<IAccessSessionRepository, AccessSessionRepository>();
+        services
+            .AddScoped<IAthleteRepository, AthleteRepository>()
+            .AddScoped<IExerciseRepository, ExerciseRepository>()
+            .AddScoped<ITemplateRepository, TemplateRepository>()
+            .AddScoped<IWorkoutRepository, WorkoutRepository>()
+            .AddScoped<IRunRepository, RunRepository>()
+            .AddScoped<IRecordRepository, RecordRepository>()
+            .AddScoped<IStravaConnectionRepository, StravaConnectionRepository>()
+            .AddScoped<IAccessSessionRepository, AccessSessionRepository>();
         services.AddSingleton(new DataBaseInitializer(connection));
 
         // El driver no atiende a la cancelación mientras negocia la conexión: el límite va en la cadena.
-        var health = new MySqlConnectionStringBuilder(connection) { ConnectionTimeout = 3, DefaultCommandTimeout = 3, MaximumPoolSize = 2 }.ConnectionString;
+        var health = new MySqlConnectionStringBuilder(connection)
+        {
+            ConnectionTimeout = 3,
+            DefaultCommandTimeout = 3,
+            MaximumPoolSize = 2,
+        }.ConnectionString;
         services.AddHealthChecks().AddAsyncCheck("mysql", ct => CheckAsync(health, ct));
         return services;
     }

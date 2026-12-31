@@ -15,7 +15,12 @@ public sealed class QueryCounter : DbCommandInterceptor
         return Volatile.Read(ref _reads) - before;
     }
 
-    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData data, InterceptionResult<DbDataReader> result, CancellationToken ct = default)
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command,
+        CommandEventData data,
+        InterceptionResult<DbDataReader> result,
+        CancellationToken ct = default
+    )
     {
         Interlocked.Increment(ref _reads);
         return base.ReaderExecutingAsync(command, data, result, ct);

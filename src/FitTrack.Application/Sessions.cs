@@ -29,7 +29,8 @@ public class Sessions(IAccessSessionRepository sessions, TimeProvider clock)
     public Task CloseAsync(string value, CancellationToken ct = default) => sessions.RemoveAsync(Hash(value), ct);
 
     /// <summary>Cierra las que se abrieron desde esa sesión del SSO o, si no se indica, todas las del usuario.</summary>
-    public Task CloseFromSsoAsync(string? ssoSession, CoreUserId? user, CancellationToken ct = default) => sessions.RemoveFromSsoAsync(ssoSession, user, ct);
+    public Task CloseFromSsoAsync(string? ssoSession, CoreUserId? user, CancellationToken ct = default) =>
+        sessions.RemoveFromSsoAsync(ssoSession, user, ct);
 
     private static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 }

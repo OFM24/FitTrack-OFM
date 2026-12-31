@@ -24,14 +24,17 @@ public class StravaConnection : AggregateRoot
     /// <summary>Con otra cuenta de Strava, la siguiente sincronización empieza de cero.</summary>
     public void Reconnect(long athleteId, string accessToken, string refreshToken, DateTime expiresAt)
     {
-        if (athleteId != AthleteId) LastSyncAt = null;
+        if (athleteId != AthleteId)
+            LastSyncAt = null;
         AthleteId = athleteId;
         Renew(accessToken, refreshToken, expiresAt);
     }
 
     /// <summary>Strava invalida el refresh token anterior en cada renovación: hay que guardar siempre el último.</summary>
-    public void Renew(string accessToken, string refreshToken, DateTime expiresAt) => (AccessToken, RefreshToken, ExpiresAt) = (accessToken, refreshToken, expiresAt);
+    public void Renew(string accessToken, string refreshToken, DateTime expiresAt) =>
+        (AccessToken, RefreshToken, ExpiresAt) = (accessToken, refreshToken, expiresAt);
 
     public bool NeedsRenewal(DateTime nowUtc) => ExpiresAt <= nowUtc.AddMinutes(5);
+
     public void MarkSynced(DateTime nowUtc) => LastSyncAt = nowUtc;
 }

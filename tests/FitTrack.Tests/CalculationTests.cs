@@ -13,7 +13,8 @@ public class CalculationTests
     [InlineData(100, 1, 100)]
     [InlineData(100, 10, 133.33)]
     [InlineData(80, 5, 93.33)]
-    public void La_repeticion_maxima_sigue_la_formula_de_Epley(double kg, int reps, double expected) => Assert.Equal((decimal)expected, OneRepMaxEstimator.Estimate((decimal)kg, reps));
+    public void La_repeticion_maxima_sigue_la_formula_de_Epley(double kg, int reps, double expected) =>
+        Assert.Equal((decimal)expected, OneRepMaxEstimator.Estimate((decimal)kg, reps));
 
     [Fact]
     public void No_se_estima_con_muchas_repeticiones_ni_en_calentamiento()
@@ -44,7 +45,10 @@ public class CalculationTests
         var better = Make.Completed(press, Make.Now.AddDays(-10), Make.Set(85, 5));
         var open = Make.Session(press, Make.Now.AddHours(-1), Make.Set(200, 5));
 
-        var weights = PersonalRecordDetector.ForExercise(press.Id, [better, open, worse, first]).Where(r => r.Kind == RecordKind.MaxWeight).ToList();
+        var weights = PersonalRecordDetector
+            .ForExercise(press.Id, [better, open, worse, first])
+            .Where(r => r.Kind == RecordKind.MaxWeight)
+            .ToList();
         Assert.Equal([(80m, null, first.Id), (85m, 80m, better.Id)], weights.Select(r => (r.Value, r.Previous, r.SourceId)));
 
         // Anotar algo atrasado recoloca la progresión.
@@ -59,9 +63,17 @@ public class CalculationTests
         RecordKind[] Kinds(LoadType load, SetData set)
         {
             var exercise = Make.Exercise(load);
-            return [.. PersonalRecordDetector.ForExercise(exercise.Id, [Make.Completed(exercise, Make.Now.AddDays(-1), set)]).Select(r => r.Kind)];
+            return
+            [
+                .. PersonalRecordDetector
+                    .ForExercise(exercise.Id, [Make.Completed(exercise, Make.Now.AddDays(-1), set)])
+                    .Select(r => r.Kind),
+            ];
         }
-        Assert.Equal([RecordKind.MaxWeight, RecordKind.EstimatedOneRepMax, RecordKind.BestSetVolume], Kinds(LoadType.Barbell, Make.Set(80, 5)));
+        Assert.Equal(
+            [RecordKind.MaxWeight, RecordKind.EstimatedOneRepMax, RecordKind.BestSetVolume],
+            Kinds(LoadType.Barbell, Make.Set(80, 5))
+        );
         Assert.Equal([RecordKind.MostReps], Kinds(LoadType.Bodyweight, Make.Set(null, 12)));
         Assert.Equal([RecordKind.LongestHold], Kinds(LoadType.Time, Make.Hold(60)));
     }
@@ -71,7 +83,9 @@ public class CalculationTests
     {
         var mark = new RecordMark(RecordKind.MaxWeight, Guid.NewGuid(), 80, null, Make.Now, Guid.NewGuid());
         Assert.Empty(new PersonalRecord(Make.Ana, mark).PullEvents());
-        var broken = Assert.IsType<PersonalRecordBroken>(Assert.Single(new PersonalRecord(Make.Ana, mark with { Value = 85, Previous = 80 }).PullEvents()));
+        var broken = Assert.IsType<PersonalRecordBroken>(
+            Assert.Single(new PersonalRecord(Make.Ana, mark with { Value = 85, Previous = 80 }).PullEvents())
+        );
         Assert.Equal((85m, 80m), (broken.Value, broken.Previous));
     }
 
@@ -88,7 +102,11 @@ public class CalculationTests
         // Parciales que solo cubren la mitad no se usan.
         Assert.Equal(300, BestEffort.Seconds(Make.Run(10, 3000, null, splits[..5]), 1000));
 
-        var records = PersonalRecordDetector.ForRunning([Make.Run(10, 3000, Make.Now.AddDays(-5)), Make.Run(21.1m, 6330, Make.Now.AddDays(-3)), Make.Run(10, 2800, Make.Now.AddDays(-1))]);
+        var records = PersonalRecordDetector.ForRunning([
+            Make.Run(10, 3000, Make.Now.AddDays(-5)),
+            Make.Run(21.1m, 6330, Make.Now.AddDays(-3)),
+            Make.Run(10, 2800, Make.Now.AddDays(-1)),
+        ]);
         Assert.Equal([3000m, 2800m], records.Where(r => r.Kind == RecordKind.Fastest10K).Select(r => r.Value));
         Assert.Equal(6330, Assert.Single(records, r => r.Kind == RecordKind.FastestHalfMarathon).Value);
     }
@@ -103,10 +121,23 @@ public class CalculationTests
     [InlineData(80, 6, 0, OverloadAdvice.ReduceWeight, 75, 8)]
     [InlineData(80, 6, 2, OverloadAdvice.AddReps, 80, 7)]
     [InlineData(2.5, 6, 0, OverloadAdvice.Repeat, 2.5, 8)] // No hay menos peso.
-    public void La_sobrecarga_progresiva_depende_de_las_repeticiones_y_del_margen(double kg, int reps, int? rir, OverloadAdvice advice, double nextKg, int nextReps)
+    public void La_sobrecarga_progresiva_depende_de_las_repeticiones_y_del_margen(
+        double kg,
+        int reps,
+        int? rir,
+        OverloadAdvice advice,
+        double nextKg,
+        int nextReps
+    )
     {
         var press = Make.Exercise();
-        var session = Make.Session(press, null, Make.Set(20, 15, SetType.Warmup), Make.Set((decimal)kg, reps, rir: rir), Make.Set((decimal)kg, reps + 1, rir: rir));
+        var session = Make.Session(
+            press,
+            null,
+            Make.Set(20, 15, SetType.Warmup),
+            Make.Set((decimal)kg, reps, rir: rir),
+            Make.Set((decimal)kg, reps + 1, rir: rir)
+        );
         var next = ProgressiveOverload.Suggest(session.Entries[0], press, new RepRange(8, 12))!;
         Assert.Equal((advice, (decimal)nextKg, nextReps), (next.Advice, next.Weight!.Value, next.Reps));
     }
@@ -115,7 +146,12 @@ public class CalculationTests
     public void El_salto_de_peso_depende_del_ejercicio_y_de_la_unidad()
     {
         decimal Next(Exercise exercise, Weight? weight) =>
-            ProgressiveOverload.Suggest(Make.Session(exercise, null, new SetData(SetType.Working, weight, new Repetitions(12), null, null)).Entries[0], exercise)!.Weight!.Value;
+            ProgressiveOverload
+                .Suggest(
+                    Make.Session(exercise, null, new SetData(SetType.Working, weight, new Repetitions(12), null, null)).Entries[0],
+                    exercise
+                )!
+                .Weight!.Value;
         Assert.Equal(105, Next(Make.Exercise(pattern: MovementPattern.Squat), new(100, WeightUnit.Kg)));
         Assert.Equal(230, Next(Make.Exercise(pattern: MovementPattern.Hinge), new(220, WeightUnit.Lb)));
         Assert.Equal(22, Next(Make.Exercise(LoadType.Dumbbell), new(20, WeightUnit.Kg)));

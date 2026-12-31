@@ -5,13 +5,17 @@ namespace FitTrack.Tests;
 
 public class RunningTests
 {
-    private static RunMetrics Metrics(int seconds = 3000, int? average = 150, int? max = 170, DateTime? at = null) => new(at ?? Make.Now.AddHours(-2), Distance.FromKilometers(10), new Duration(seconds), 50, average, max);
-    private static RunningActivity Imported() => RunningActivity.ImportFromStrava(Make.Ana, "123", "Rodaje", RunType.Easy, Metrics(), Make.Now);
+    private static RunMetrics Metrics(int seconds = 3000, int? average = 150, int? max = 170, DateTime? at = null) =>
+        new(at ?? Make.Now.AddHours(-2), Distance.FromKilometers(10), new Duration(seconds), 50, average, max);
+
+    private static RunningActivity Imported() =>
+        RunningActivity.ImportFromStrava(Make.Ana, "123", "Rodaje", RunType.Easy, Metrics(), Make.Now);
 
     [Fact]
     public void Una_carrera_comprueba_sus_datos()
     {
-        void Log(RunMetrics m, params SplitData[] splits) => RunningActivity.LogManual(Make.Ana, null, RunType.Easy, m, splits, null, Make.Now);
+        void Log(RunMetrics m, params SplitData[] splits) =>
+            RunningActivity.LogManual(Make.Ana, null, RunType.Easy, m, splits, null, Make.Now);
         Assert.Throws<DomainException>(() => Log(Metrics(average: 180, max: 170)));
         Assert.Throws<DomainException>(() => Log(Metrics(max: 300)));
         Assert.Throws<DomainException>(() => Log(Metrics(at: Make.Now.AddHours(1))));

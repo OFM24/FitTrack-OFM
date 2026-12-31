@@ -9,8 +9,8 @@ public class DataBaseInitializer(string connectionString)
     public IReadOnlyList<string> Aplicar()
     {
         CrearBaseSiFalta();
-        var resultado = DeployChanges.To
-            .MySqlDatabase(connectionString)
+        var resultado = DeployChanges
+            .To.MySqlDatabase(connectionString)
             .WithScriptsEmbeddedInAssembly(typeof(DataBaseInitializer).Assembly, n => n.EndsWith(".sql", StringComparison.Ordinal))
             .LogToConsole()
             .Build()

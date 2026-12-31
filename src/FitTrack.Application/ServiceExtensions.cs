@@ -10,8 +10,18 @@ public static class ServiceExtensions
     public static IServiceCollection AddFitTrackApplication(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
-        return services.AddScoped<AthleteProfiles>().AddScoped<ExerciseCatalog>().AddScoped<WorkoutTemplates>().AddScoped<WorkoutTracking>().AddScoped<WorkoutViews>()
-            .AddScoped<Progress>().AddScoped<RunningLog>().AddScoped<StravaSync>().AddScoped<Sessions>()
-            .AddScoped<IDomainEventDispatcher, DomainEventDispatcher>().AddScoped<IDomainEventHandler, UpdatePersonalRecords>().AddScoped<IDomainEventHandler, LogDomainEvents>();
+        return services
+            .AddScoped<AthleteProfiles>()
+            .AddScoped<ExerciseCatalog>()
+            .AddScoped<WorkoutTemplates>()
+            .AddScoped<WorkoutTracking>()
+            .AddScoped<WorkoutViews>()
+            .AddScoped<Progress>()
+            .AddScoped<RunningLog>()
+            .AddScoped<StravaSync>()
+            .AddScoped<Sessions>()
+            .AddScoped<IDomainEventDispatcher, DomainEventDispatcher>()
+            .AddScoped<IDomainEventHandler, UpdatePersonalRecords>()
+            .AddScoped<IDomainEventHandler, LogDomainEvents>();
     }
 }

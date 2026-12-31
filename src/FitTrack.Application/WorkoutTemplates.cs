@@ -45,24 +45,49 @@ public class WorkoutTemplates(ITemplateRepository templates, IExerciseRepository
         await unit.SaveAsync(ct);
     }
 
-    private async Task<WorkoutTemplate> FindAsync(CoreUserId user, Guid id, CancellationToken ct) => await templates.FindAsync(user, id, ct) ?? throw new NotFoundException("La rutina no existe.");
+    private async Task<WorkoutTemplate> FindAsync(CoreUserId user, Guid id, CancellationToken ct) =>
+        await templates.FindAsync(user, id, ct) ?? throw new NotFoundException("La rutina no existe.");
 
-    private async Task<(IReadOnlyList<TemplateItem>, IReadOnlyDictionary<Guid, Exercise>)> ItemsAsync(CoreUserId user, TemplateData data, WorkoutTemplate? current, CancellationToken ct)
+    private async Task<(IReadOnlyList<TemplateItem>, IReadOnlyDictionary<Guid, Exercise>)> ItemsAsync(
+        CoreUserId user,
+        TemplateData data,
+        WorkoutTemplate? current,
+        CancellationToken ct
+    )
     {
         var used = await exercises.GetAsync(user, [.. data.Exercises.Select(e => e.ExerciseId).Distinct()], ct);
         // Un ejercicio archivado que ya estaba en la rutina no impide cambiar el resto.
         var kept = current?.Exercises.Select(e => e.ExerciseId).ToHashSet() ?? [];
-        var items = data.Exercises.Select(item =>
-        {
-            var exercise = used.GetValueOrDefault(item.ExerciseId) ?? throw new NotFoundException("Uno de los ejercicios no existe.");
-            if (!kept.Contains(exercise.Id)) exercise.EnsureUsableBy(user);
-            var t = item.Target;
-            var target = ExerciseTarget.For(exercise.LoadType, t.Sets, t.RepMin, t.RepMax, t.HoldSeconds, t.RestSeconds);
-            return new TemplateItem(exercise.Id, target, item.Superset);
-        }).ToList();
+        var items = data
+            .Exercises.Select(item =>
+            {
+                var exercise = used.GetValueOrDefault(item.ExerciseId) ?? throw new NotFoundException("Uno de los ejercicios no existe.");
+                if (!kept.Contains(exercise.Id))
+                    exercise.EnsureUsableBy(user);
+                var t = item.Target;
+                var target = ExerciseTarget.For(exercise.LoadType, t.Sets, t.RepMin, t.RepMax, t.HoldSeconds, t.RestSeconds);
+                return new TemplateItem(exercise.Id, target, item.Superset);
+            })
+            .ToList();
         return (items, used);
     }
 
-    private static TemplateView View(WorkoutTemplate t, IReadOnlyDictionary<Guid, Exercise> used) => new(t.Id, t.Name, t.Notes,
-        [.. t.Exercises.Select(e => (Item: e, Exercise: used[e.ExerciseId])).Select(x => new TemplateExerciseView(x.Exercise.Id, x.Exercise.Name, x.Exercise.LoadType, x.Exercise.ArchivedAt is not null, TargetView.Of(x.Item.Target)!, x.Item.Superset))]);
+    private static TemplateView View(WorkoutTemplate t, IReadOnlyDictionary<Guid, Exercise> used) =>
+        new(
+            t.Id,
+            t.Name,
+            t.Notes,
+            [
+                .. t
+                    .Exercises.Select(e => (Item: e, Exercise: used[e.ExerciseId]))
+                    .Select(x => new TemplateExerciseView(
+                        x.Exercise.Id,
+                        x.Exercise.Name,
+                        x.Exercise.LoadType,
+                        x.Exercise.ArchivedAt is not null,
+                        TargetView.Of(x.Item.Target)!,
+                        x.Item.Superset
+                    )),
+            ]
+        );
 }

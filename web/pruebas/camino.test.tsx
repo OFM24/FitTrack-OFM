@@ -7,7 +7,11 @@ const punto = (n: number, weight: number, isRecord: boolean) => ({ date: dia(n),
 const datos: LiftPaths = {
   unit: 'Kg',
   lifts: [
-    { exerciseId: 'b', name: 'Press de banca con barra', points: [punto(1, 60, true), punto(11, 70, true), punto(21, 65, false), punto(31, 80, true)] },
+    {
+      exerciseId: 'b',
+      name: 'Press de banca con barra',
+      points: [punto(1, 60, true), punto(11, 70, true), punto(21, 65, false), punto(31, 80, true)]
+    },
     { exerciseId: 's', name: 'Sentadilla trasera con barra', points: [punto(11, 90, true), punto(31, 100, true)] }
   ]
 };
@@ -16,22 +20,34 @@ let cuadros: Map<number, FrameRequestCallback>;
 let siguiente: number;
 let ondas: number;
 /** Deja pasar un fotograma en ese milisegundo. */
-const cuadro = (ms: number) => act(() => {
-  const pendientes = [...cuadros.values()];
-  cuadros.clear();
-  pendientes.forEach(c => c(ms));
-});
+const cuadro = (ms: number) =>
+  act(() => {
+    const pendientes = [...cuadros.values()];
+    cuadros.clear();
+    pendientes.forEach(c => c(ms));
+  });
 
 beforeEach(() => {
   [cuadros, siguiente, ondas] = [new Map(), 0, 0];
   vi.resetModules(); // Que ya se haya visto se recuerda en el módulo.
-  vi.stubGlobal('requestAnimationFrame', (c: FrameRequestCallback) => { cuadros.set(++siguiente, c); return siguiente; });
-  vi.stubGlobal('cancelAnimationFrame', (n: number) => { cuadros.delete(n); });
+  vi.stubGlobal('requestAnimationFrame', (c: FrameRequestCallback) => {
+    cuadros.set(++siguiente, c);
+    return siguiente;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (n: number) => {
+    cuadros.delete(n);
+  });
   vi.stubGlobal('matchMedia', (media: string) => ({ matches: false, media }));
   Object.defineProperties(SVGElement.prototype, {
     clientWidth: { configurable: true, get: () => 640 },
     clientHeight: { configurable: true, get: () => 300 },
-    animate: { configurable: true, value: () => { ondas++; return { finished: new Promise(() => {}) }; } }
+    animate: {
+      configurable: true,
+      value: () => {
+        ondas++;
+        return { finished: new Promise(() => {}) };
+      }
+    }
   });
 });
 afterEach(() => {
@@ -45,7 +61,9 @@ async function pintar(d = datos) {
   const { container, unmount } = render(<Camino datos={d} />);
   const lienzo = screen.getByRole('img');
   return {
-    unmount, lienzo, html: () => container.innerHTML,
+    unmount,
+    lienzo,
+    html: () => container.innerHTML,
     cifras: () => [...lienzo.querySelectorAll('.nombre .kilos')].slice(d.lifts.length).map(n => n.textContent),
     hoy: () => Number(lienzo.querySelector('.hoy')!.getAttribute('x1'))
   };

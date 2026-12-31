@@ -6,14 +6,33 @@ using FitTrack.Domain.Workouts;
 
 namespace FitTrack.Application;
 
-public sealed record ProgressPoint(Guid SessionId, DateTime Date, decimal? MaxWeight, decimal? OneRepMax, decimal Volume, int? MaxReps, int? LongestHold);
+public sealed record ProgressPoint(
+    Guid SessionId,
+    DateTime Date,
+    decimal? MaxWeight,
+    decimal? OneRepMax,
+    decimal Volume,
+    int? MaxReps,
+    int? LongestHold
+);
 
-public sealed record ExerciseProgress(ExerciseView Exercise, WeightUnit Unit, IReadOnlyList<ProgressPoint> Points, IReadOnlyList<RecordView> Records, SuggestionView? Suggestion);
+public sealed record ExerciseProgress(
+    ExerciseView Exercise,
+    WeightUnit Unit,
+    IReadOnlyList<ProgressPoint> Points,
+    IReadOnlyList<RecordView> Records,
+    SuggestionView? Suggestion
+);
 
 public sealed record WeekSummary(DateOnly Monday, int Workouts, decimal Volume, int Runs, decimal Kilometers);
 
 /// <param name="Muscles">Volumen de las últimas cuatro semanas.</param>
-public sealed record Overview(WeightUnit Unit, IReadOnlyList<WeekSummary> Weeks, IReadOnlyList<MuscleVolume> Muscles, IReadOnlyList<RecordView> RecentRecords);
+public sealed record Overview(
+    WeightUnit Unit,
+    IReadOnlyList<WeekSummary> Weeks,
+    IReadOnlyList<MuscleVolume> Muscles,
+    IReadOnlyList<RecordView> RecentRecords
+);
 
 /// <param name="IsRecord">Más peso que en todas las sesiones anteriores.</param>
 public sealed record LiftPoint(DateTime Date, decimal Weight, bool IsRecord);
@@ -27,9 +46,17 @@ public sealed record LiftPaths(WeightUnit Unit, IReadOnlyList<LiftHistory> Lifts
 public sealed record RecordBook(IReadOnlyList<RecordView> Current, IReadOnlyList<RecordView> History);
 
 /// <summary>Evolución, volumen y récords.</summary>
-public class Progress(IWorkoutRepository workouts, IRunRepository runs, IExerciseRepository exercises, IRecordRepository records, IAthleteRepository athletes, TimeProvider clock)
+public class Progress(
+    IWorkoutRepository workouts,
+    IRunRepository runs,
+    IExerciseRepository exercises,
+    IRecordRepository records,
+    IAthleteRepository athletes,
+    TimeProvider clock
+)
 {
-    private const int Weeks = 8, MuscleWeeks = 4;
+    private const int Weeks = 8,
+        MuscleWeeks = 4;
 
     public async Task<ExerciseProgress> OfExerciseAsync(CoreUserId user, Guid exerciseId, CancellationToken ct = default)
     {
@@ -41,13 +68,25 @@ public class Progress(IWorkoutRepository workouts, IRunRepository runs, IExercis
         {
             var entries = s.Entries.Where(e => e.ExerciseId == exerciseId).ToList();
             var sets = entries.SelectMany(e => e.Sets).Where(x => x.IsEffective).ToList();
-            if (sets.Count == 0) continue;
-            points.Add(new(s.Id, s.StartedAt, In(sets.Max(x => x.Weight?.Kilograms)), In(sets.Max(OneRepMaxEstimator.Estimate)), Totals.In(unit, entries.Sum(VolumeCalculator.Of)),
-                sets.Max(x => x.Reps?.Value), sets.Max(x => x.Duration?.Seconds)));
+            if (sets.Count == 0)
+                continue;
+            points.Add(
+                new(
+                    s.Id,
+                    s.StartedAt,
+                    In(sets.Max(x => x.Weight?.Kilograms)),
+                    In(sets.Max(OneRepMaxEstimator.Estimate)),
+                    Totals.In(unit, entries.Sum(VolumeCalculator.Of)),
+                    sets.Max(x => x.Reps?.Value),
+                    sets.Max(x => x.Duration?.Seconds)
+                )
+            );
         }
         var last = sessions.LastOrDefault()?.Entries.LastOrDefault(e => e.ExerciseId == exerciseId && e.Sets.Count > 0);
         var names = new Dictionary<Guid, Exercise> { [exercise.Id] = exercise };
-        var achieved = (await records.OfExerciseAsync(user, exerciseId, ct)).OrderByDescending(r => r.AchievedAt).Select(r => RecordView.Of(r, names, unit));
+        var achieved = (await records.OfExerciseAsync(user, exerciseId, ct))
+            .OrderByDescending(r => r.AchievedAt)
+            .Select(r => RecordView.Of(r, names, unit));
         var suggestion = last is null ? null : ProgressiveOverload.Suggest(last, exercise);
         return new(ExerciseView.Of(exercise), unit, points, [.. achieved], SuggestionView.Of(suggestion));
 
@@ -65,12 +104,19 @@ public class Progress(IWorkoutRepository workouts, IRunRepository runs, IExercis
             var (points, best) = (new List<LiftPoint>(), 0m);
             foreach (var session in await workouts.CompletedWithAsync(user, id, ct))
             {
-                var top = session.Entries.Where(e => e.ExerciseId == id).SelectMany(e => e.Sets).Where(s => s.IsEffective).Max(s => s.Weight?.Kilograms) ?? 0;
-                if (top == 0) continue;
+                var top = session
+                    .Entries.Where(e => e.ExerciseId == id)
+                    .SelectMany(e => e.Sets)
+                    .Where(s => s.IsEffective)
+                    .Max(s => s.Weight?.Kilograms)
+                    ?? 0;
+                if (top == 0)
+                    continue;
                 points.Add(new(session.StartedAt, Totals.In(unit, top), top > best));
                 best = Math.Max(best, top);
             }
-            if (points.Count > 0) lifts.Add(new(id, basics[id].Name, points));
+            if (points.Count > 0)
+                lifts.Add(new(id, basics[id].Name, points));
         }
         return new(unit, lifts);
     }
@@ -79,7 +125,10 @@ public class Progress(IWorkoutRepository workouts, IRunRepository runs, IExercis
     {
         var all = await ViewsAsync(user, await records.ListAsync(user, ct), ct);
         // Se deducen en orden de fecha: la última de cada tipo es la vigente.
-        return new([.. all.GroupBy(r => (r.Kind, r.ExerciseId)).Select(g => g.First()).OrderBy(r => r.ExerciseName).ThenBy(r => r.Kind)], all);
+        return new(
+            [.. all.GroupBy(r => (r.Kind, r.ExerciseId)).Select(g => g.First()).OrderBy(r => r.ExerciseName).ThenBy(r => r.Kind)],
+            all
+        );
     }
 
     /// <param name="zone">Zona horaria del usuario: decide en qué semana cae cada entrenamiento.</param>
@@ -95,7 +144,10 @@ public class Progress(IWorkoutRepository workouts, IRunRepository runs, IExercis
         var weeks = Enumerable.Range(0, Weeks).Select(i => first.AddDays(7 * i)).ToList();
         var recent = weeks.TakeLast(MuscleWeeks).SelectMany(w => sessions[w]).ToList();
         var used = await exercises.GetAsync(user, [.. recent.SelectMany(s => s.Entries).Select(e => e.ExerciseId).Distinct()], ct);
-        var broken = (await records.ListAsync(user, ct)).Where(r => r.PreviousValue is not null).OrderByDescending(r => r.AchievedAt).Take(5);
+        var broken = (await records.ListAsync(user, ct))
+            .Where(r => r.PreviousValue is not null)
+            .OrderByDescending(r => r.AchievedAt)
+            .Take(5);
         return new(unit, [.. weeks.Select(Summary)], MuscleVolume.Of(recent, used, unit), await ViewsAsync(user, [.. broken], ct));
 
         WeekSummary Summary(DateOnly week)
