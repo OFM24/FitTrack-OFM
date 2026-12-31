@@ -18,7 +18,8 @@ const Zonas = ({ nombre, valores, ejemplo }: { nombre: string; valores: readonly
 export function Perfil({ alCambiar }: { alCambiar: (unidad: WeightUnit) => void }) {
   const { data: p } = useSuspenseQuery(consultas.perfil);
   const guardar = async (datos: FormData) => {
-    const kilos = leerNumero(texto(datos, 'peso'), 'El peso corporal'), preferredUnit = texto(datos, 'unidad') as WeightUnit;
+    const kilos = leerNumero(texto(datos, 'peso'), 'El peso corporal');
+    const preferredUnit = texto(datos, 'unidad') as WeightUnit;
     const perfil: ProfileData = {
       preferredUnit, bodyWeight: kilos === null ? null : { value: kilos, unit: texto(datos, 'unidadPeso') as WeightUnit },
       heartRateZones: leerZonas(datos, 'fc', 'pulsaciones', t => leerNumero(t, 'La zona')), paceZones: leerZonas(datos, 'ritmo', 'ritmo', t => leerTiempo(t, 'La zona'))

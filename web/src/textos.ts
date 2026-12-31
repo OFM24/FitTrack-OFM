@@ -16,7 +16,8 @@ export const hora = (cuando: string) => new Date(cuando).toLocaleTimeString('es'
 
 /** 3725 → 1:02:05 */
 export function tiempo(segundos: number) {
-  const s = Math.round(segundos), dos = (n: number) => String(n).padStart(2, '0');
+  const s = Math.round(segundos);
+  const dos = (n: number) => String(n).padStart(2, '0');
   return s >= 3600 ? `${Math.floor(s / 3600)}:${dos(Math.floor(s / 60) % 60)}:${dos(s % 60)}` : `${Math.floor(s / 60)}:${dos(s % 60)}`;
 }
 
@@ -61,6 +62,10 @@ export function medida(s: Pick<SetView, 'seconds' | 'weight' | 'reps'>) {
 export const consejo = (s: SuggestionView) => s.holdSeconds ? tiempo(s.holdSeconds) : `${s.weight && s.weight.value > 0 ? peso(s.weight) + ' × ' : ''}${s.reps}`;
 
 const EN_TIEMPO: readonly RecordKind[] = ['LongestHold', 'Fastest1K', 'Fastest5K', 'Fastest10K', 'FastestHalfMarathon'];
-export const valorRecord = (r: RecordView, valor = r.value) => EN_TIEMPO.includes(r.kind) ? tiempo(valor) : r.kind === 'MostReps' ? `${valor} rep.` : `${numero(valor)} ${r.unit ? UNIDADES[r.unit] : ''}`;
+export function valorRecord(r: RecordView, valor = r.value) {
+  if (EN_TIEMPO.includes(r.kind)) return tiempo(valor);
+  if (r.kind === 'MostReps') return `${valor} rep.`;
+  return `${numero(valor)} ${r.unit ? UNIDADES[r.unit] : ''}`;
+}
 export const nombreRecord = (r: RecordView) => r.exerciseName ? `${r.exerciseName}: ${RECORDS[r.kind].toLowerCase().replace('1rm', '1RM')}` : RECORDS[r.kind];
 export const sinTildes = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

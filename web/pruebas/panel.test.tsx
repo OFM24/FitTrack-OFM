@@ -9,14 +9,19 @@ import { pendiente, progreso, trasAnotar } from '../src/gimnasio/progreso';
 import { atenderVuelta } from '../src/sesion';
 
 const entrada = (id: string, name: string, mas: Partial<EntryView> = {}): EntryView => ({ id, exerciseId: 'x' + id, name, primaryMuscle: 'Chest', loadType: 'Barbell', position: 1, superset: null, target: null, notes: null, volume: 0, sets: [], last: null, suggestion: { advice: 'IncreaseWeight', weight: { value: 82.5, unit: 'Kg' }, reps: 8, holdSeconds: null, reason: 'Llegaste a 12.' }, ...mas });
-let sesion: SessionView, peticiones: { metodo: string; ruta: string; cuerpo: unknown }[], fallo: string | null, caducada: boolean;
+let sesion: SessionView;
+let peticiones: { metodo: string; ruta: string; cuerpo: unknown }[];
+let fallo: string | null;
+let caducada: boolean;
 
 beforeEach(() => {
   localStorage.clear(); sessionStorage.clear(); olvidarBorradores();
   [peticiones, fallo, caducada] = [[], null, false];
   sesion = { id: 's', name: 'Empuje', startedAt: new Date().toISOString(), finishedAt: null, status: 'InProgress', notes: null, reopenReason: null, unit: 'Kg', volume: 0, muscles: [], entries: [entrada('a', 'Banca')], records: [] };
   vi.stubGlobal('fetch', vi.fn(async (url: string, { method, body }: RequestInit) => {
-    const ruta = url.replace('/api', ''), cuerpo = body ? JSON.parse(String(body)) : undefined, json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json' } });
+    const ruta = url.replace('/api', '');
+    const cuerpo = body ? JSON.parse(String(body)) : undefined;
+    const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json' } });
     peticiones.push({ metodo: method!, ruta, cuerpo });
     if (caducada) return json({}, 401);
     if (fallo) return json({ detail: fallo }, 400);
@@ -38,7 +43,8 @@ function abrir(hash: string) {
 
 test('propone la serie de hoy, la anota y vuelve a proponer lo mismo', async () => {
   abrir('#/entrenar');
-  const form = await screen.findByRole('form', { name: 'Nueva serie de Banca' }), campo = (n: string) => within(form).getByLabelText<HTMLInputElement>(n);
+  const form = await screen.findByRole('form', { name: 'Nueva serie de Banca' });
+  const campo = (n: string) => within(form).getByLabelText<HTMLInputElement>(n);
   expect([campo('Peso').value, campo('Repeticiones').value]).toEqual(['82,5', '8']);
   await userEvent.clear(campo('Repeticiones'));
   await userEvent.type(campo('Repeticiones'), '7');
@@ -124,8 +130,11 @@ test('las vueltas del SSO y de Strava se cuentan una vez', () => {
 });
 
 test('se sigue por lo primero sin terminar, y en superserie por el siguiente del grupo', () => {
-  const target = { sets: 1, repMin: 8, repMax: 12, holdSeconds: null, restSeconds: 60 }, serie = (type: 'Working' | 'Warmup') => ({ id: type, position: 1, type, weight: null, reps: 8, seconds: null, effort: null, notes: null });
-  const a = entrada('a', 'Banca', { target, sets: [serie('Working')] }), b = entrada('b', 'Remo', { target, sets: [serie('Warmup')], superset: 1 }), c = entrada('c', 'Curl', { superset: 1 });
+  const target = { sets: 1, repMin: 8, repMax: 12, holdSeconds: null, restSeconds: 60 };
+  const serie = (type: 'Working' | 'Warmup') => ({ id: type, position: 1, type, weight: null, reps: 8, seconds: null, effort: null, notes: null });
+  const a = entrada('a', 'Banca', { target, sets: [serie('Working')] });
+  const b = entrada('b', 'Remo', { target, sets: [serie('Warmup')], superset: 1 });
+  const c = entrada('c', 'Curl', { superset: 1 });
   const s = { ...sesion, entries: [a, b, c] };
   expect([progreso(a), progreso(b), progreso(c)]).toEqual(['1 de 1', '0 de 1', '0 series']);
   expect(pendiente(s)?.id).toBe('b');

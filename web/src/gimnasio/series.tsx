@@ -4,7 +4,11 @@ import type { EffortScale, EntryView, LoadType, SetRequest, SetType, SetView, Ta
 import { useYo } from '../sesion';
 import { SERIES, UNIDADES, esfuerzo, leerNumero, leerTiempo, medida, texto, tiempo } from '../textos';
 
-export const objetivo = (o: TargetView) => `${o.sets} × ${o.holdSeconds ? tiempo(o.holdSeconds) : o.repMin === o.repMax ? o.repMin : `${o.repMin}–${o.repMax}`}${o.restSeconds ? ` · descanso ${tiempo(o.restSeconds)}` : ''}`;
+const repeticiones = (o: TargetView) => (o.repMin === o.repMax ? o.repMin : `${o.repMin}–${o.repMax}`);
+export function objetivo(o: TargetView) {
+  const cada = o.holdSeconds ? tiempo(o.holdSeconds) : repeticiones(o);
+  return `${o.sets} × ${cada}` + (o.restSeconds ? ` · descanso ${tiempo(o.restSeconds)}` : '');
+}
 
 export const ListaSeries = ({ ejercicio, botones }: { ejercicio: EntryView; botones?: (s: SetView) => ReactNode }) => <ol className="series">{ejercicio.sets.map(s =>
   <li key={s.id} className={s.type === 'Warmup' || s.type === 'Approach' ? 'previa' : undefined}>
@@ -16,9 +20,12 @@ export const ListaSeries = ({ ejercicio, botones }: { ejercicio: EntryView; boto
 export type SerieEscrita = Partial<Record<'peso' | 'unidad' | 'reps' | 'tiempo' | 'esfuerzo' | 'escala' | 'tipo', string>>;
 
 export function CamposSerie({ carga, valores: v }: { carga: LoadType; valores: SerieEscrita }) {
-  const yo = useYo(), porTiempo = carga === 'Time', corporal = carga === 'Bodyweight';
+  const yo = useYo();
+  const porTiempo = carga === 'Time';
+  const corporal = carga === 'Bodyweight';
+  const peso = porTiempo ? 'Peso (opcional)' : 'Peso';
   return <div className="campos">
-    <Campo texto={corporal ? 'Lastre' : porTiempo ? 'Peso (opcional)' : 'Peso'}><span className="junto">
+    <Campo texto={corporal ? 'Lastre' : peso}><span className="junto">
       <input name="peso" inputMode="decimal" autoComplete="off" required={!corporal && !porTiempo} placeholder={corporal ? '0' : ''} defaultValue={v.peso} />
       <Lista name="unidad" aria-label="Unidad" opciones={UNIDADES} defaultValue={v.unidad ?? yo.preferredUnit} /></span></Campo>
     {porTiempo ? <Campo texto="Tiempo"><input name="tiempo" required autoComplete="off" placeholder="1:00" defaultValue={v.tiempo} /></Campo>
@@ -30,7 +37,9 @@ export function CamposSerie({ carga, valores: v }: { carga: LoadType; valores: S
 }
 
 export function leerSerie(datos: FormData): SetRequest {
-  const kilos = leerNumero(texto(datos, 'peso'), 'El peso'), grado = leerNumero(texto(datos, 'esfuerzo'), 'El esfuerzo'), escala = texto(datos, 'escala') as EffortScale;
+  const kilos = leerNumero(texto(datos, 'peso'), 'El peso');
+  const grado = leerNumero(texto(datos, 'esfuerzo'), 'El esfuerzo');
+  const escala = texto(datos, 'escala') as EffortScale;
   if (grado !== null) localStorage.setItem('escala', escala);
   return {
     type: texto(datos, 'tipo') as SetType, weight: kilos === null ? null : { value: kilos, unit: texto(datos, 'unidad') as WeightUnit }, reps: datos.has('reps') ? Number(datos.get('reps')) : null,

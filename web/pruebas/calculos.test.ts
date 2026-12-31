@@ -51,7 +51,8 @@ test('una carrera lleva sus parciales en metros', () => {
 });
 
 test('el camino pasa por cada sesión y no inventa pesos entre ellas', () => {
-  const puntos = [{ x: 0, y: 100 }, { x: 50, y: 60 }, { x: 80, y: 60 }, { x: 120, y: 90 }], muestras = trazar(puntos);
+  const puntos = [{ x: 0, y: 100 }, { x: 50, y: 60 }, { x: 80, y: 60 }, { x: 120, y: 90 }];
+  const muestras = trazar(puntos);
   for (const p of puntos) expect(enX(muestras, p.x).y).toBeCloseTo(p.y);
   expect(Math.min(...muestras.map(m => m.y))).toBeCloseTo(60);
   expect(Math.max(...muestras.map(m => m.y))).toBeCloseTo(100);

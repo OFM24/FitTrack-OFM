@@ -14,7 +14,8 @@ const quedan = () => Math.max(0, Math.ceil((fin - Date.now()) / 1000));
 
 /** Lo que queda de descanso, o null si no se está descansando. */
 function useDescanso() {
-  const hasta = useSyncExternalStore(suscribir, () => fin), [, refrescar] = useState(0);
+  const hasta = useSyncExternalStore(suscribir, () => fin);
+  const [, refrescar] = useState(0);
   useEffect(() => {
     if (!hasta) return;
     const reloj = setInterval(() => {

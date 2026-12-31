@@ -12,7 +12,8 @@ export const olvidarBorradores = () => borradores.clear();
 
 /** Se propone repetir la serie anterior o, si es la primera, lo que toca hoy. */
 export function propuesta(e: EntryView): SerieEscrita {
-  const previa = e.sets.at(-1), hoy = e.suggestion;
+  const previa = e.sets.at(-1);
+  const hoy = e.suggestion;
   const punto = previa ?? (hoy && { weight: hoy.weight, reps: hoy.reps, seconds: hoy.holdSeconds });
   return { peso: escrito(punto?.weight?.value || null), unidad: punto?.weight?.unit, reps: escrito(punto?.reps), tiempo: punto?.seconds ? tiempo(punto.seconds) : '', tipo: previa?.type };
 }
@@ -27,7 +28,9 @@ export interface PropsSerie { sesion: SessionView; ejercicio: EntryView; alAnota
 
 /** Anotar una serie: propone, guarda el borrador, envía y empieza el descanso. */
 export function useAnotar({ sesion, ejercicio: e, alAnotar }: PropsSerie) {
-  const [ocupado, setOcupado] = useState(false), boton = useRef<HTMLButtonElement>(null), enfocar = useRef(false);
+  const [ocupado, setOcupado] = useState(false);
+  const boton = useRef<HTMLButtonElement>(null);
+  const enfocar = useRef(false);
   useEffect(() => {
     if (ocupado || !enfocar.current) return;
     enfocar.current = false;

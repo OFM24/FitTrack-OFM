@@ -35,7 +35,10 @@ class Frontera extends Component<{ alReintentar: () => void; children: ReactNode
 }
 
 function Marco({ alSalir }: { alSalir: () => void }) {
-  const yo = useYo(), { pathname } = useLocation(), { reset } = useQueryErrorResetBoundary(), menu = useRef<HTMLElement>(null);
+  const yo = useYo();
+  const { pathname } = useLocation();
+  const { reset } = useQueryErrorResetBoundary();
+  const menu = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     scrollTo(0, 0);
     menu.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -48,7 +51,8 @@ function Marco({ alSalir }: { alSalir: () => void }) {
       <NavLink className="solo-grande" to="/perfil">{yo.name || 'Mi perfil'}</NavLink>
       <Boton variante="enlace" className="solo-grande" onClick={salir}><Icono nombre="salir" />Salir</Boton>
     </header>
-    {/* Al navegar se sigue viendo la página anterior hasta que la nueva tiene sus datos. La clave hace que la entrada se anime una vez por página. */}
+    {/* Al navegar se sigue viendo la página anterior hasta que la nueva tiene sus datos.
+        La clave hace que la entrada se anime una vez por página. */}
     <Suspense fallback={<main><p className="suave" role="status">Cargando…</p></main>}>
       <main key={pathname} className="entra"><Frontera alReintentar={reset}><Outlet context={salir} /></Frontera></main>
     </Suspense>

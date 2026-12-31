@@ -34,10 +34,13 @@ export const Agrupar = ({ sesion, pedir }: { sesion: SessionView; pedir: Pedir }
   </Dialogo>;
 
 export function Terminar({ sesion, alTerminar }: { sesion: SessionView; alTerminar: () => Promise<void> }) {
-  const inicio = new Date(sesion.startedAt), pasado = Date.now() - inicio.getTime() > 6 * 36e5, propuesta = paraCampo(pasado ? new Date(inicio.getTime() + 36e5) : new Date());
+  const inicio = new Date(sesion.startedAt);
+  const pasado = Date.now() - inicio.getTime() > 6 * 36e5;
+  const propuesta = paraCampo(pasado ? new Date(inicio.getTime() + 36e5) : new Date());
   return <Dialogo titulo="Terminar el entrenamiento" boton="Terminar" enviar={async datos => {
     // Sin cambiar la hora propuesta se envía vacía: el campo pierde los segundos y podría quedar antes del inicio.
-    const elegida = texto(datos, 'fin'), original = texto(datos, 'propuesta');
+    const elegida = texto(datos, 'fin');
+    const original = texto(datos, 'propuesta');
     await api('POST', `/sesiones/${sesion.id}/terminar`, { finishedAt: !pasado && elegida === original ? null : deCampo(elegida) });
     await alTerminar();
   }}>

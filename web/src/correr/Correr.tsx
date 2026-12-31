@@ -13,7 +13,9 @@ const sincronizar = () => api<SyncResult>('POST', '/strava/sincronizar', {});
 
 export function Correr() {
   const [{ data: strava, refetch: leerStrava }] = useSuspenseQueries({ queries: [consultas.strava] });
-  const { data, hasNextPage, fetchNextPage, refetch } = useSuspenseInfiniteQuery(porPaginas<RunView>('carreras')), carreras = data.pages.flat(), [dialogo, abrir] = useDialogo();
+  const { data, hasNextPage, fetchNextPage, refetch } = useSuspenseInfiniteQuery(porPaginas<RunView>('carreras'));
+  const carreras = data.pages.flat();
+  const [dialogo, abrir] = useDialogo();
   const recargar = () => Promise.all([leerStrava(), refetch()]);
 
   // Al entrar se trae lo nuevo, como mucho una vez por hora.
@@ -36,9 +38,14 @@ export function Correr() {
   </>;
 }
 
+function situacion(s: StravaStatus) {
+  if (!s.connected) return 'Trae tus carreras con sus parciales, sin apuntarlas a mano.';
+  return s.lastSyncAt ? `Sincronizado el ${fecha(s.lastSyncAt)} a las ${hora(s.lastSyncAt)}` : 'Conectado. Falta la primera sincronización.';
+}
+
 const PanelStrava = ({ estado: s, recargar, abrir }: { estado: StravaStatus; recargar: () => Promise<unknown>; abrir: (dialogo: React.ReactNode) => void }) => <div className="panel relleno fila">
   <div className="crece"><strong>Strava</strong>{s.simulated && <> <Etiqueta>Datos de prueba</Etiqueta></>}
-    <div className="suave">{!s.connected ? 'Trae tus carreras con sus parciales, sin apuntarlas a mano.' : s.lastSyncAt ? `Sincronizado el ${fecha(s.lastSyncAt)} a las ${hora(s.lastSyncAt)}` : 'Conectado. Falta la primera sincronización.'}</div></div>
+    <div className="suave">{situacion(s)}</div></div>
   {s.connected ? <><Boton onClick={async () => { avisar(resumenStrava(await sincronizar())); await recargar(); }}><Icono nombre="sincronizar" />Sincronizar</Boton>
     <Boton variante="enlace" onClick={() => abrir(<Dialogo titulo="Desconectar Strava" boton="Desconectar" peligro enviar={async datos => { await api('DELETE', `/strava?borrarCarreras=${datos.has('borrar')}`); await recargar(); }}>
       <p>FitTrack dejará de tener acceso a tu cuenta de Strava.</p><Casilla name="borrar" texto="Borrar también las carreras importadas" /></Dialogo>)}>Desconectar</Boton></>

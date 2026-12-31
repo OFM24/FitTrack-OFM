@@ -16,7 +16,8 @@ import { objetivo } from './series';
 /** Mientras se entrena, el móvil no apaga la pantalla. Si no se puede, no pasa nada. */
 function usePantallaEncendida() {
   useEffect(() => {
-    let bloqueo: WakeLockSentinel | undefined, fuera = false;
+    let bloqueo: WakeLockSentinel | undefined;
+    let fuera = false;
     const pedir = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then(b => { if (fuera) void b.release(); else bloqueo = b; }).catch(() => {}); };
     pedir();
     document.addEventListener('visibilitychange', pedir); // Al cambiar de aplicación se pierde.
@@ -26,8 +27,12 @@ function usePantallaEncendida() {
 
 export function EnCursoMovil({ sesion, acciones }: { sesion: SessionView; acciones: Acciones }) {
   usePantallaEncendida();
-  const [elegido, setElegido] = useState<string | null>(null), { entries } = sesion, series = entries.reduce((n, e) => n + e.sets.length, 0);
-  const abierto = entries.find(e => e.id === elegido) ?? pendiente(sesion) ?? entries.at(-1), tarjeta = useRef<HTMLElement>(null), primera = useRef(true);
+  const [elegido, setElegido] = useState<string | null>(null);
+  const { entries } = sesion;
+  const series = entries.reduce((n, e) => n + e.sets.length, 0);
+  const abierto = entries.find(e => e.id === elegido) ?? pendiente(sesion) ?? entries.at(-1);
+  const tarjeta = useRef<HTMLElement>(null);
+  const primera = useRef(true);
   useLayoutEffect(() => {
     if (!primera.current) tarjeta.current?.scrollIntoView({ block: 'start' });
     primera.current = false;
@@ -59,7 +64,9 @@ export function EnCursoMovil({ sesion, acciones }: { sesion: SessionView; accion
 }
 
 function Abierto({ sesion, ejercicio: e, indice, acciones: { pedir, refrescar, abrir }, elegir }: { sesion: SessionView; ejercicio: EntryView; indice: number; acciones: Acciones; elegir: (id: string) => void }) {
-  const base = `/ejercicios/${e.id}`, navegar = useNavigate(), quitar = () => pedir('DELETE', base);
+  const base = `/ejercicios/${e.id}`;
+  const navegar = useNavigate();
+  const quitar = () => pedir('DELETE', base);
   return <>
     <div className="fila"><h2 className="crece">{e.name}</h2>
       <Menu etiqueta={`Más acciones de «${e.name}»`} opciones={[
@@ -80,8 +87,11 @@ function Abierto({ sesion, ejercicio: e, indice, acciones: { pedir, refrescar, a
 }
 
 function Anotador({ sesion, ejercicio: e, siguiente, elegir, alAnotar }: { sesion: SessionView; ejercicio: EntryView; siguiente: EntryView | undefined; elegir: (id: string) => void; alAnotar: (nueva: SessionView) => void }) {
-  const { ocupado, boton, clave, valores: v, formulario } = useAnotar({ sesion, ejercicio: e, alAnotar }), yo = useYo();
-  const [unidad, setUnidad] = useState((v.unidad ?? yo.preferredUnit) as WeightUnit), porTiempo = e.loadType === 'Time', corporal = e.loadType === 'Bodyweight';
+  const { ocupado, boton, clave, valores: v, formulario } = useAnotar({ sesion, ejercicio: e, alAnotar });
+  const yo = useYo();
+  const [unidad, setUnidad] = useState((v.unidad ?? yo.preferredUnit) as WeightUnit);
+  const porTiempo = e.loadType === 'Time';
+  const corporal = e.loadType === 'Bodyweight';
   const peso = corporal ? 'Lastre' : 'Peso';
   const contadorPeso = <Campo texto={`${peso} (${UNIDADES[unidad]})`}><Contador nombre={peso} name="peso" paso={unidad === 'Lb' ? 5 : 2.5} required={!corporal && !porTiempo} placeholder="0" defaultValue={v.peso} /></Campo>;
   return <form {...formulario}>

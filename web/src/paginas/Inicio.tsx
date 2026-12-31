@@ -8,8 +8,11 @@ import { MUSCULOS, UNIDADES, nombreRecord, valorRecord } from '../textos';
 
 export function Inicio() {
   const [{ data: basicos }, { data: resumen }, { data: activa }] = useSuspenseQueries({ queries: [consultas.basicos, consultas.resumen, consultas.activa] });
-  const { weeks, muscles, recentRecords } = resumen, semana = weeks.at(-1)!, u = UNIDADES[resumen.unit];
-  const hayPesas = weeks.some(s => s.volume > 0), hayCarreras = weeks.some(s => s.kilometers > 0);
+  const { weeks, muscles, recentRecords } = resumen;
+  const semana = weeks.at(-1)!;
+  const u = UNIDADES[resumen.unit];
+  const hayPesas = weeks.some(s => s.volume > 0);
+  const hayCarreras = weeks.some(s => s.kilometers > 0);
   const porSemana = (valor: (s: WeekSummary) => number) => weeks.map(s => ({ etiqueta: fechaCorta(s.monday + 'T00:00:00'), valor: valor(s) }));
   return <>
     <Camino datos={basicos} />

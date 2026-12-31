@@ -8,8 +8,11 @@ import { api, consultas } from '../servidor';
 import { CARGAS, EQUIPOS, MUSCULOS, PATRONES, sinTildes, texto } from '../textos';
 
 export function Ejercicios() {
-  const { data: todos, refetch } = useSuspenseQuery(consultas.todosLosEjercicios), [dialogo, abrir] = useDialogo();
-  const [buscado, setBuscado] = useState(''), [musculo, setMusculo] = useState(''), [origen, setOrigen] = useState('');
+  const { data: todos, refetch } = useSuspenseQuery(consultas.todosLosEjercicios);
+  const [dialogo, abrir] = useDialogo();
+  const [buscado, setBuscado] = useState('');
+  const [musculo, setMusculo] = useState('');
+  const [origen, setOrigen] = useState('');
   const vistos = todos.filter(e => sinTildes(e.name).includes(sinTildes(buscado.trim())) && (!musculo || e.primaryMuscle === musculo || e.secondaryMuscles.some(m => m === musculo))
     && (origen === 'archivados' ? e.archived : !e.archived && (origen !== 'propios' || !e.global)));
   const editar = (e?: ExerciseView) => abrir(<Editar ejercicio={e} alGuardar={refetch} />);

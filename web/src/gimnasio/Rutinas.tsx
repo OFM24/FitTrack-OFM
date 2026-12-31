@@ -6,7 +6,8 @@ import { api, consultas } from '../servidor';
 import { objetivo } from './series';
 
 export function Rutinas() {
-  const { data: rutinas, refetch } = useSuspenseQuery(consultas.rutinas), [dialogo, abrir] = useDialogo();
+  const { data: rutinas, refetch } = useSuspenseQuery(consultas.rutinas);
+  const [dialogo, abrir] = useDialogo();
   return <>
     <div className="fila"><h1 className="crece titular">Rutinas</h1><Link className="boton" to="/rutinas/nueva"><Icono nombre="mas" />Nueva rutina</Link></div>
     {rutinas.length === 0 ? <Vacio icono="pesa"><p>Prepara una rutina, como empuje, tirón y pierna, para empezar cada día con los ejercicios y objetivos puestos.</p></Vacio>

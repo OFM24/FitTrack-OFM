@@ -6,7 +6,8 @@ import { porPaginas } from '../servidor';
 import { fecha } from '../textos';
 
 export function Historial() {
-  const { data, hasNextPage, fetchNextPage } = useSuspenseInfiniteQuery(porPaginas<SessionSummary>('sesiones')), sesiones = data.pages.flat();
+  const { data, hasNextPage, fetchNextPage } = useSuspenseInfiniteQuery(porPaginas<SessionSummary>('sesiones'));
+  const sesiones = data.pages.flat();
   return <>
     <h1 className="titular">Historial</h1>
     {sesiones.length === 0 ? <Vacio icono="pesa"><p>Aquí aparecerán tus entrenamientos terminados.</p><Link className="boton" to="/entrenar">Entrenar</Link></Vacio>

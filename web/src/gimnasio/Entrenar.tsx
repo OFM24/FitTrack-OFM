@@ -16,7 +16,9 @@ export function Entrenar() {
 }
 
 function Empezar() {
-  const { data: rutinas } = useSuspenseQuery(consultas.rutinas), cliente = useQueryClient(), [dialogo, abrir] = useDialogo();
+  const { data: rutinas } = useSuspenseQuery(consultas.rutinas);
+  const cliente = useQueryClient();
+  const [dialogo, abrir] = useDialogo();
   useEffect(pararDescanso, []);
   const empezar = async (datos: StartData) => {
     const nueva = await api<SessionView>('POST', '/sesiones', datos);

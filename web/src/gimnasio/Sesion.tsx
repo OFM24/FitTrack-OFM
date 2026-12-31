@@ -9,11 +9,15 @@ import { ListaSeries } from './series';
 
 export function duracion(inicio: string, fin: string) {
   const m = Math.round((Date.parse(fin) - Date.parse(inicio)) / 60000);
-  return m < 1 ? 'menos de 1 min' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+  if (m < 1) return 'menos de 1 min';
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
 }
 
 export function Sesion() {
-  const { id = '' } = useParams(), { data: s } = useSuspenseQuery(consultas.sesion(id)), [dialogo, abrir] = useDialogo(), u = UNIDADES[s.unit];
+  const { id = '' } = useParams();
+  const { data: s } = useSuspenseQuery(consultas.sesion(id));
+  const [dialogo, abrir] = useDialogo();
+  const u = UNIDADES[s.unit];
   if (s.status === 'InProgress' || !s.finishedAt) return <Navigate to="/entrenar" replace />;
   const nuevos = s.records.filter(r => r.previous !== null);
   return <>

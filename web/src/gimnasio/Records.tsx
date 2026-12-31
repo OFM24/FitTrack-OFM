@@ -9,7 +9,8 @@ const origen = (r: RecordView) => r.exerciseId ? `/historial/${r.sourceId}` : `/
 
 export function Records() {
   const { data: { current, history } } = useSuspenseQuery(consultas.records);
-  const correr = current.filter(r => !r.exerciseId), ejercicios = [...Map.groupBy(current.filter(r => r.exerciseId), r => r.exerciseId)];
+  const correr = current.filter(r => !r.exerciseId);
+  const ejercicios = [...Map.groupBy(current.filter(r => r.exerciseId), r => r.exerciseId)];
   return <>
     <h1 className="titular">Récords</h1>
     {current.length === 0 ? <Vacio icono="trofeo"><p>Tus mejores marcas aparecerán al terminar un entrenamiento o apuntar una carrera.</p></Vacio> : <>

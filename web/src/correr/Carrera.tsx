@@ -8,7 +8,10 @@ import { EditarCarrera } from './EditarCarrera';
 import { km, ritmo } from './textos';
 
 export function Carrera() {
-  const { id = '' } = useParams(), { data: c, refetch } = useSuspenseQuery(consultas.carrera(id)), navegar = useNavigate(), [dialogo, abrir] = useDialogo();
+  const { id = '' } = useParams();
+  const { data: c, refetch } = useSuspenseQuery(consultas.carrera(id));
+  const navegar = useNavigate();
+  const [dialogo, abrir] = useDialogo();
   const mejor = Math.min(...c.splits.filter(s => s.meters >= 500).map(s => s.paceSeconds));
   return <>
     <Link to="/correr">Todas las carreras</Link>

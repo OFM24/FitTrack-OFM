@@ -20,7 +20,11 @@ export interface Acciones {
 }
 
 export function EnCurso({ sesion }: { sesion: SessionView }) {
-  const cliente = useQueryClient(), navegar = useNavigate(), [dialogo, abrir] = useDialogo(), movil = useMovil(), ruta = `/sesiones/${sesion.id}`;
+  const cliente = useQueryClient();
+  const navegar = useNavigate();
+  const [dialogo, abrir] = useDialogo();
+  const movil = useMovil();
+  const ruta = `/sesiones/${sesion.id}`;
   const refrescar = (nueva: SessionView) => { cliente.setQueryData(consultas.activa.queryKey, nueva); };
   const pedir: Pedir = async (metodo, resto, cuerpo) => refrescar(await api<SessionView>(metodo, ruta + resto, cuerpo));
   /** Primero se cambia de página: si no, se vería un instante la pantalla de empezar. */
@@ -59,7 +63,8 @@ function EnCursoGrande({ sesion, acciones }: { sesion: SessionView; acciones: Ac
 }
 
 function Ejercicio({ sesion, ejercicio: e, indice, acciones: { pedir, refrescar, abrir } }: { sesion: SessionView; ejercicio: EntryView; indice: number; acciones: Acciones }) {
-  const base = `/ejercicios/${e.id}`, nombre = `«${e.name}»`;
+  const base = `/ejercicios/${e.id}`;
+  const nombre = `«${e.name}»`;
   const boton = (icono: NombreIcono, titulo: string, alPulsar: () => unknown, disabled = false) => <Boton variante="solo" aria-label={`${titulo} ${nombre}`} title={titulo} disabled={disabled} onClick={alPulsar}><Icono nombre={icono} /></Boton>;
   const quitar = () => pedir('DELETE', base);
   return <section className={clases('panel ejercicio', e.superset !== null && 'unido')}>

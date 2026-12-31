@@ -6,7 +6,8 @@ const PAGINAS: readonly (readonly [destino: string, texto: string, icono: Nombre
 
 /** Lo que no cabe en el menú de abajo del móvil. */
 export function Mas() {
-  const yo = useYo(), salir = useOutletContext<() => Promise<void>>();
+  const yo = useYo();
+  const salir = useOutletContext<() => Promise<void>>();
   return <>
     <div><h1 className="titular">Más</h1>{yo.name && <p className="suave">Has entrado como {yo.name}.</p>}</div>
     <ul className="panel lista">{PAGINAS.map(([destino, texto, icono]) => <li key={destino}><Link className="fila-enlace" to={destino}><strong><Icono nombre={icono} /> {texto}</strong><Icono nombre="seguir" /></Link></li>)}</ul>

@@ -21,13 +21,18 @@ export const aDatos = (f: Fila): TemplateItemData => ({
 });
 
 export function Rutina() {
-  const { id = 'nueva' } = useParams(), cliente = useQueryClient(), navegar = useNavigate(), [dialogo, abrir] = useDialogo();
-  const { data: rutinas } = useSuspenseQuery(consultas.rutinas), actual = id === 'nueva' ? null : rutinas.find(r => r.id === id);
-  const [filas, setFilas] = useState<Fila[]>(() => actual?.exercises.map(deVista) ?? []), siguiente = useRef(filas.length);
+  const { id = 'nueva' } = useParams();
+  const cliente = useQueryClient();
+  const navegar = useNavigate();
+  const [dialogo, abrir] = useDialogo();
+  const { data: rutinas } = useSuspenseQuery(consultas.rutinas);
+  const actual = id === 'nueva' ? null : rutinas.find(r => r.id === id);
+  const [filas, setFilas] = useState<Fila[]>(() => actual?.exercises.map(deVista) ?? []);
+  const siguiente = useRef(filas.length);
   if (actual === undefined) throw new Error('La rutina no existe.');
 
   const cambiar = (clave: number, cambio: Partial<Fila>) => setFilas(fs => fs.map(f => f.clave === clave ? { ...f, ...cambio } : f));
-  const mover = (i: number, paso: number) => setFilas(fs => { const otras = [...fs], [f] = otras.splice(i, 1); otras.splice(i + paso, 0, f!); return otras; });
+  const mover = (i: number, paso: number) => setFilas(fs => { const otras = [...fs]; const [f] = otras.splice(i, 1); otras.splice(i + paso, 0, f!); return otras; });
   const guardar = async (datos: FormData) => {
     const rutina: TemplateData = { name: texto(datos, 'nombre'), notes: texto(datos, 'notas') || null, exercises: filas.map(aDatos) };
     await api(actual ? 'PUT' : 'POST', '/rutinas' + (actual ? `/${id}` : ''), rutina);
