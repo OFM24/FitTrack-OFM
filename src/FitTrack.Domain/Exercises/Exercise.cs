@@ -47,9 +47,11 @@ public class Exercise : AggregateRoot
     public bool IsVisibleTo(CoreUserId user) => IsGlobal || OwnerId == user;
 
     /// <param name="hasHistory">Hay series anotadas: cambiar cómo se miden las dejaría sin sentido.</param>
-    public void Edit(CoreUserId user, ExerciseDetails details, bool hasHistory)
+    /// <param name="inTemplates">Está en alguna rutina, con un objetivo de repeticiones o de duración.</param>
+    public void Edit(CoreUserId user, ExerciseDetails details, bool hasHistory, bool inTemplates)
     {
         EnsureOwnedBy(user);
+        if (inTemplates && (details.LoadType == LoadType.Time) != (LoadType == LoadType.Time)) throw new DomainException("Está en una rutina, con un objetivo que dejaría de tener sentido. Quítalo antes de ella para medirlo de otra forma.");
         if (hasHistory && details.LoadType != LoadType) throw new DomainException("El tipo de carga no se puede cambiar: ya hay series anotadas con este ejercicio. Crea otro.");
         Apply(details);
     }

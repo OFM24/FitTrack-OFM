@@ -28,6 +28,7 @@ public class ExerciseRepository(FitTrackDbContext db) : IExerciseRepository
         ids.Count == 0 ? new Dictionary<Guid, Exercise>() : await Visible(user).Where(e => ids.Contains(e.Id)).ToDictionaryAsync(e => e.Id, ct);
 
     public Task<bool> HasHistoryAsync(Guid id, CancellationToken ct = default) => db.Set<ExerciseEntry>().AnyAsync(e => e.ExerciseId == id, ct);
+    public Task<bool> IsInTemplatesAsync(Guid id, CancellationToken ct = default) => db.Set<TemplateExercise>().AnyAsync(e => e.ExerciseId == id, ct);
     public void Add(Exercise exercise) => db.Exercises.Add(exercise);
 
     private IQueryable<Exercise> Visible(CoreUserId user) => db.Exercises.Where(e => e.OwnerId == null || e.OwnerId == user);

@@ -131,10 +131,10 @@ public class WorkoutTests
     {
         var details = new ExerciseDetails("Otro", MuscleGroup.Back, [], Equipment.Cable, MovementPattern.VerticalPull, LoadType.Machine);
         var global = Make.Global();
-        Assert.Throws<ForbiddenException>(() => global.Edit(Make.Ana, details, false));
+        Assert.Throws<ForbiddenException>(() => global.Edit(Make.Ana, details, false, false));
         Assert.Throws<ForbiddenException>(() => global.Archive(Make.Ana, Make.Now));
         var own = Make.Exercise();
-        Assert.Throws<NotFoundException>(() => own.Edit(Make.Luis, details, false));
+        Assert.Throws<NotFoundException>(() => own.Edit(Make.Luis, details, false, false));
         Assert.Throws<NotFoundException>(() => own.Archive(Make.Luis, Make.Now));
         Assert.Throws<NotFoundException>(() => own.EnsureUsableBy(Make.Luis));
         Assert.IsType<ExerciseCreated>(Assert.Single(own.PullEvents()));
@@ -145,8 +145,9 @@ public class WorkoutTests
     {
         var own = Make.Exercise();
         var details = new ExerciseDetails("Press", MuscleGroup.Chest, [], Equipment.Machine, MovementPattern.HorizontalPush, LoadType.Machine);
-        Assert.Throws<DomainException>(() => own.Edit(Make.Ana, details, hasHistory: true));
-        own.Edit(Make.Ana, details, hasHistory: false);
+        Assert.Throws<DomainException>(() => own.Edit(Make.Ana, details, hasHistory: true, inTemplates: false));
+        own.Edit(Make.Ana, details, hasHistory: false, inTemplates: true); // De un peso a otro, las repeticiones de la rutina siguen valiendo.
+        Assert.Throws<DomainException>(() => own.Edit(Make.Ana, details with { LoadType = LoadType.Time }, hasHistory: false, inTemplates: true));
         own.Archive(Make.Ana, Make.Now);
         Assert.Throws<DomainException>(() => Make.Session(Make.Exercise(name: "x")).AddExercise(own));
         own.Restore(Make.Ana);

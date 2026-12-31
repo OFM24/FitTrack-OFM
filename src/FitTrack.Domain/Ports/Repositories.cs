@@ -23,6 +23,7 @@ public interface IExerciseRepository
     /// <summary>Por identificador, incluidos los archivados. Omite los que el usuario no puede ver.</summary>
     Task<IReadOnlyDictionary<Guid, Exercise>> GetAsync(CoreUserId user, IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
     Task<bool> HasHistoryAsync(Guid id, CancellationToken ct = default);
+    Task<bool> IsInTemplatesAsync(Guid id, CancellationToken ct = default);
     void Add(Exercise exercise);
 }
 
