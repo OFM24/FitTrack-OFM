@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using System.Web;
@@ -21,7 +22,8 @@ public class RunningTests(ApiFactory api)
     {
         api.Strava.Activities.Clear();
         api.Strava.Splits.Clear();
-        (api.Strava.FailWith, api.Strava.FailDetailsWith, api.Strava.ExpiresInHours, api.Strava.GrantedScope) = (null, null, 6, "read activity:read_all");
+        (api.Strava.FailWith, api.Strava.FailDetailsWith, api.Strava.DetailsBeforeFailing) = (null, null, 0);
+        (api.Strava.ExpiresInHours, api.Strava.GrantedScope) = (6, "read activity:read_all");
     }
 
     [Fact]
@@ -143,5 +145,30 @@ public class RunningTests(ApiFactory api)
         Assert.Equal(ServiceUnavailable, await http.PostAsJsonAsync("/api/strava/sincronizar", new { }).StatusAsync());
         api.Strava.FailWith = 401;
         Assert.Equal(BadRequest, await http.PostAsJsonAsync("/api/strava/sincronizar", new { }).StatusAsync());
+    }
+
+    [Theory]
+    [InlineData(500, ServiceUnavailable)]
+    [InlineData(401, BadRequest)]
+    public async Task Si_Strava_cae_al_pedir_los_parciales_se_guardan_los_ya_descargados(int failure, HttpStatusCode expected)
+    {
+        Reset();
+        var http = await api.AthleteAsync();
+        await ConnectAsync(http);
+        foreach (var (id, daysAgo) in new[] { (601, 1), (602, 2), (603, 3) })
+        {
+            api.Strava.Add(id, "Run", DateTime.UtcNow.AddDays(-daysAgo), 1000, 300);
+            api.Strava.Splits[id] = [new JsonObject { ["split"] = 1, ["distance"] = 1000, ["moving_time"] = 300 }];
+        }
+        (api.Strava.FailDetailsWith, api.Strava.DetailsBeforeFailing) = (failure, 2);
+        Assert.Equal(expected, await http.PostAsJsonAsync("/api/strava/sincronizar", new { }).StatusAsync());
+        async Task<IEnumerable<int>> SplitsAsync() => (await http.ReadAsync("/carreras")).AsArray().Select(r => r!["splits"]!.AsArray().Count);
+        Assert.Equal([1, 1, 0], await SplitsAsync()); // De la más reciente a la más antigua, como se piden.
+
+        api.Strava.FailDetailsWith = null;
+        var details = api.Strava.DetailRequests;
+        await http.SendAsync("/strava/sincronizar");
+        Assert.Equal([1, 1, 1], await SplitsAsync());
+        Assert.Equal(details + 1, api.Strava.DetailRequests); // Solo se vuelve a pedir el que faltaba.
     }
 }

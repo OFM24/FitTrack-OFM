@@ -13,6 +13,8 @@ public sealed class FakeStrava : HttpMessageHandler
     public string GrantedScope = "read activity:read_all";
     public int ExpiresInHours = 6, Refreshes, DetailRequests, Revocations;
     public int? FailWith, FailDetailsWith;
+    /// <summary>Cuántas carreras contesta antes de empezar a fallar.</summary>
+    public int DetailsBeforeFailing;
     private string _access = "acceso-1", _refresh = "refresco-1";
 
     public void Add(long id, string sport, DateTime start, decimal meters, int seconds, int? workoutType = null) => Activities.Add(new()
@@ -51,7 +53,7 @@ public sealed class FakeStrava : HttpMessageHandler
             return Json(new JsonArray([.. Activities.Where(a => DateTimeOffset.Parse(a["start_date"]!.GetValue<string>()) > after).Skip((page - 1) * size).Take(size).Select(a => a.DeepClone())]));
         }
         DetailRequests++;
-        if (FailDetailsWith is { } error) return new((HttpStatusCode)error);
+        if (FailDetailsWith is { } error && DetailsBeforeFailing-- <= 0) return new((HttpStatusCode)error);
         var id = long.Parse(uri.Segments[^1]);
         return Json(new JsonObject { ["id"] = id, ["splits_metric"] = Splits.GetValueOrDefault(id)?.DeepClone() });
     }

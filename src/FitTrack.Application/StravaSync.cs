@@ -65,7 +65,7 @@ public class StravaSync(IStravaGateway strava, IStravaConnectionRepository conne
         var connection = await connections.FindAsync(user, ct) ?? throw new DomainException("Conecta antes tu cuenta de Strava.");
         var now = clock.Now();
         var token = await AccessTokenAsync(user, connection, now, ct);
-        var (imported, updated, skipped, limited) = (0, 0, 0, false);
+        var result = new SyncResult(0, 0, 0, false);
         try
         {
             var after = connection.LastSyncAt is { } last ? last - Overlap : now - FirstImport;
@@ -73,38 +73,57 @@ public class StravaSync(IStravaGateway strava, IStravaConnectionRepository conne
             for (var page = 1; more; page++)
             {
                 (var found, more) = await strava.ListRunsAsync(token, after, page, ct);
-                var known = await runs.ByExternalIdAsync(user, [.. found.Select(r => r.ExternalId)], ct);
-                foreach (var run in found.DistinctBy(r => r.ExternalId))
-                {
-                    try
-                    {
-                        var metrics = new RunMetrics(run.StartedAt, new Distance(run.Meters), new Duration(run.MovingSeconds), run.ElevationGain, run.AverageHeartRate, run.MaxHeartRate);
-                        if (!known.TryGetValue(run.ExternalId, out var existing))
-                        {
-                            runs.Add(RunningActivity.ImportFromStrava(user, run.ExternalId, Shorten(run.Title), run.Type, metrics, now));
-                            imported++;
-                        }
-                        else if (existing.DiscardedAt is null && existing.Refresh(metrics, now)) updated++;
-                    }
-                    catch (DomainException ex)
-                    {
-                        skipped++;
-                        log.LogInformation("No se importa la actividad {ExternalId} de Strava: {Reason}", run.ExternalId, ex.Message);
-                    }
-                }
-                await unit.SaveAsync(ct);
+                result = await ImportAsync(user, found, result, now, ct);
             }
             connection.MarkSynced(now);
             await unit.SaveAsync(ct);
-            foreach (var run in await runs.WithoutSplitsAsync(user, SplitsPerSync, ct))
+            await AttachSplitsAsync(user, token, ct);
+        }
+        catch (StravaRateLimitException) { return result with { RateLimited = true }; }
+        return result;
+    }
+
+    /// <summary>Guarda una página de carreras.</summary>
+    /// <returns>Lo que llevaba la sincronización más lo de esta página.</returns>
+    private async Task<SyncResult> ImportAsync(CoreUserId user, IReadOnlyList<StravaRun> found, SyncResult soFar, DateTime now, CancellationToken ct)
+    {
+        var (imported, updated, skipped) = (0, 0, 0);
+        var known = await runs.ByExternalIdAsync(user, [.. found.Select(r => r.ExternalId)], ct);
+        foreach (var run in found.DistinctBy(r => r.ExternalId))
+        {
+            try
+            {
+                var metrics = new RunMetrics(run.StartedAt, new Distance(run.Meters), new Duration(run.MovingSeconds), run.ElevationGain, run.AverageHeartRate, run.MaxHeartRate);
+                if (!known.TryGetValue(run.ExternalId, out var existing))
+                {
+                    runs.Add(RunningActivity.ImportFromStrava(user, run.ExternalId, Shorten(run.Title), run.Type, metrics, now));
+                    imported++;
+                }
+                else if (existing.DiscardedAt is null && existing.Refresh(metrics, now)) updated++;
+            }
+            catch (DomainException ex)
+            {
+                skipped++;
+                log.LogInformation("No se importa la actividad {ExternalId} de Strava: {Reason}", run.ExternalId, ex.Message);
+            }
+        }
+        await unit.SaveAsync(ct);
+        return soFar with { Imported = soFar.Imported + imported, Updated = soFar.Updated + updated, Skipped = soFar.Skipped + skipped };
+    }
+
+    /// <summary>Pide los parciales que faltan. Si Strava corta, falla o se cancela a mitad, guarda los que ya ha dado: pedirlos otra vez gastaría cupo.</summary>
+    private async Task AttachSplitsAsync(CoreUserId user, string token, CancellationToken ct)
+    {
+        var pending = await runs.WithoutSplitsAsync(user, SplitsPerSync, ct);
+        try
+        {
+            foreach (var run in pending)
             {
                 try { run.AttachSplits(await strava.GetSplitsAsync(token, run.ExternalActivityId!, ct)); }
                 catch (DomainException ex) when (ex is not (StravaUnavailableException or StravaAuthorizationException)) { run.AttachSplits([]); } // Parciales incoherentes: vale sin ellos.
             }
         }
-        catch (StravaRateLimitException) { limited = true; }
-        await unit.SaveAsync(ct);
-        return new(imported, updated, skipped, limited);
+        finally { await unit.SaveAsync(CancellationToken.None); }
     }
 
     private async Task<string> AccessTokenAsync(CoreUserId user, StravaConnection connection, DateTime now, CancellationToken ct)
