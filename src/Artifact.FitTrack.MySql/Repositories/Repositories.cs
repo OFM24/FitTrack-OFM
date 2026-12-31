@@ -57,16 +57,27 @@ public class WorkoutRepository(FitTrackDbContext db) : IWorkoutRepository
     }
 
     public async Task<IReadOnlyList<WorkoutSession>> CompletedWithAsync(CoreUserId user, Guid exerciseId, CancellationToken ct = default) =>
-        await With(user, exerciseId).OrderBy(s => s.StartedAt).ThenBy(s => s.Id).ToListAsync(ct);
+        await Completed(user).Where(s => s.Entries.Any(e => e.ExerciseId == exerciseId && e.Sets.Any())).OrderBy(s => s.StartedAt).ThenBy(s => s.Id).ToListAsync(ct);
 
-    public Task<WorkoutSession?> LastWithAsync(CoreUserId user, Guid exerciseId, CancellationToken ct = default) =>
-        With(user, exerciseId).OrderByDescending(s => s.StartedAt).ThenByDescending(s => s.Id).FirstOrDefaultAsync(ct);
+    public async Task<IReadOnlyDictionary<Guid, ExerciseEntry>> LastEntriesAsync(CoreUserId user, IReadOnlyCollection<Guid> exerciseIds, CancellationToken ct = default)
+    {
+        if (exerciseIds.Count == 0) return new Dictionary<Guid, ExerciseEntry>();
+        var done = from s in Completed(user)
+                   from e in s.Entries
+                   where exerciseIds.Contains(e.ExerciseId) && e.Sets.Any()
+                   select new { e.ExerciseId, EntryId = e.Id, s.StartedAt, SessionId = s.Id, e.Position };
+        // Si en esa sesión se hizo dos veces, vale la última.
+        var last = await done.GroupBy(x => x.ExerciseId)
+            .Select(g => g.OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.SessionId).ThenByDescending(x => x.Position).First().EntryId)
+            .ToListAsync(ct);
+        // Sin seguimiento: son de otras sesiones y aquí solo se leen.
+        return await db.Set<ExerciseEntry>().AsNoTracking().Where(e => last.Contains(e.Id)).ToDictionaryAsync(e => e.ExerciseId, ct);
+    }
 
     public void Add(WorkoutSession session) => db.Workouts.Add(session);
 
     private IQueryable<WorkoutSession> Of(CoreUserId user) => db.Workouts.Where(s => s.OwnerId == user);
     private IQueryable<WorkoutSession> Completed(CoreUserId user) => Of(user).Where(s => s.Status == WorkoutStatus.Completed);
-    private IQueryable<WorkoutSession> With(CoreUserId user, Guid exerciseId) => Completed(user).Where(s => s.Entries.Any(e => e.ExerciseId == exerciseId && e.Sets.Any()));
 }
 
 public class RunRepository(FitTrackDbContext db) : IRunRepository

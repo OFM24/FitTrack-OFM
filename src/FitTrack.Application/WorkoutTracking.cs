@@ -1,5 +1,4 @@
 using FitTrack.Domain.Common;
-using FitTrack.Domain.Exercises;
 using FitTrack.Domain.Ports;
 using FitTrack.Domain.Workouts;
 
@@ -14,7 +13,8 @@ public sealed record SetRequest(SetType Type, WeightView? Weight = null, int? Re
 }
 
 /// <summary>Una sesión de principio a fin. Cada cambio se guarda al momento: se puede seguir desde otro dispositivo.</summary>
-public class WorkoutTracking(IWorkoutRepository workouts, ITemplateRepository templates, IExerciseRepository exercises, IRecordRepository records, IAthleteRepository athletes, IUnitOfWork unit, TimeProvider clock)
+public class WorkoutTracking(
+    IWorkoutRepository workouts, ITemplateRepository templates, IExerciseRepository exercises, WorkoutViews views, IUnitOfWork unit, TimeProvider clock)
 {
     public async Task<SessionView> StartAsync(CoreUserId user, StartData data, CancellationToken ct = default)
     {
@@ -31,20 +31,7 @@ public class WorkoutTracking(IWorkoutRepository workouts, ITemplateRepository te
         workouts.Add(session);
         try { await unit.SaveAsync(ct); }
         catch (ConflictException ex) { throw new ConflictException(AlreadyActive, ex); }
-        return await ViewAsync(user, session, ct);
-    }
-
-    public async Task<SessionView?> ActiveAsync(CoreUserId user, CancellationToken ct = default) =>
-        await workouts.FindActiveAsync(user, ct) is { } session ? await ViewAsync(user, session, ct) : null;
-
-    public async Task<SessionView> GetAsync(CoreUserId user, Guid id, CancellationToken ct = default) => await ViewAsync(user, await FindAsync(user, id, ct), ct);
-
-    public async Task<IReadOnlyList<SessionSummary>> HistoryAsync(CoreUserId user, int skip, int take, CancellationToken ct = default)
-    {
-        var profile = await athletes.GetAsync(user, ct);
-        var sessions = await workouts.HistoryAsync(user, Math.Max(0, skip), Math.Clamp(take, 1, 100), ct);
-        var used = await UsedAsync(user, sessions, ct);
-        return [.. sessions.Select(s => SessionSummary.Of(s, used, profile.PreferredUnit))];
+        return await views.OfAsync(user, session, ct);
     }
 
     public Task<SessionView> DescribeAsync(CoreUserId user, Guid id, string name, string? notes, CancellationToken ct = default) => ChangeAsync(user, id, s => s.Describe(name, notes), ct);
@@ -81,34 +68,11 @@ public class WorkoutTracking(IWorkoutRepository workouts, ITemplateRepository te
         if (await workouts.FindActiveAsync(user, ct) is not null) throw new ConflictException(AlreadyActive);
     }
 
-    private async Task<WorkoutSession> FindAsync(CoreUserId user, Guid id, CancellationToken ct) => await workouts.FindAsync(user, id, ct) ?? throw new NotFoundException("La sesión no existe.");
-
     private async Task<SessionView> ChangeAsync(CoreUserId user, Guid id, Action<WorkoutSession> change, CancellationToken ct)
     {
-        var session = await FindAsync(user, id, ct);
+        var session = await workouts.GetAsync(user, id, ct);
         change(session);
         await unit.SaveAsync(ct);
-        return await ViewAsync(user, session, ct);
-    }
-
-    private Task<IReadOnlyDictionary<Guid, Exercise>> UsedAsync(CoreUserId user, IEnumerable<WorkoutSession> sessions, CancellationToken ct) =>
-        exercises.GetAsync(user, [.. sessions.SelectMany(s => s.Entries).Select(e => e.ExerciseId).Distinct()], ct);
-
-    private async Task<SessionView> ViewAsync(CoreUserId user, WorkoutSession s, CancellationToken ct)
-    {
-        var preferred = (await athletes.GetAsync(user, ct)).PreferredUnit;
-        var used = await UsedAsync(user, [s], ct);
-        var entries = new List<EntryView>();
-        foreach (var e in s.Entries)
-        {
-            var exercise = used[e.ExerciseId];
-            var last = s.Status == WorkoutStatus.InProgress ? (await workouts.LastWithAsync(user, e.ExerciseId, ct))?.Entries.LastOrDefault(x => x.ExerciseId == e.ExerciseId && x.Sets.Count > 0) : null;
-            entries.Add(new(e.Id, e.ExerciseId, exercise.Name, exercise.PrimaryMuscle, e.LoadType, e.Position, e.Superset, TargetView.Of(e.Target), e.Notes, Totals.In(preferred, VolumeCalculator.Of(e)),
-                [.. e.Sets.Select(SetView.Of)], last is null ? null : [.. last.Sets.Select(SetView.Of)], last is null ? null : SuggestionView.Of(ProgressiveOverload.Suggest(last, exercise, e.Target?.Reps))));
-        }
-        var achieved = s.Status == WorkoutStatus.Completed ? await records.OfSourceAsync(user, s.Id, ct) : [];
-        return new(s.Id, s.Name, s.StartedAt, s.FinishedAt, s.Status, s.Notes, s.ReopenReason, preferred, Totals.In(preferred, VolumeCalculator.Of(s)),
-            [.. VolumeCalculator.ByMuscle([s], used).Where(m => m.Value > 0).OrderByDescending(m => m.Value).Select(m => new MuscleVolume(m.Key, Totals.In(preferred, m.Value)))],
-            entries, [.. achieved.Select(r => RecordView.Of(r, used, preferred))]);
+        return await views.OfAsync(user, session, ct);
     }
 }

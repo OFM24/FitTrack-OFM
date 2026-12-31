@@ -35,6 +35,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private Dictionary<string, string> _settings = [];
     public FakeSso Sso { get; } = new();
     public FakeStrava Strava { get; } = new();
+    public QueryCounter Queries { get; } = new();
 
     public async Task InitializeAsync()
     {
@@ -62,6 +63,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }.Concat(_settings)) builder.UseSetting(key, value);
         builder.ConfigureTestServices(s =>
         {
+            s.ConfigureDbContext<FitTrackDbContext>(o => o.AddInterceptors(Queries));
             s.AddHttpClient<IStravaGateway, StravaClient>().ConfigurePrimaryHttpMessageHandler(() => Strava).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
             s.PostConfigure<OpenIdConnectOptions>("Sso", o =>
             {

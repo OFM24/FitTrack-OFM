@@ -130,6 +130,63 @@ public class GymTests(ApiFactory api)
     }
 
     [Fact]
+    public async Task Las_consultas_de_la_sesion_en_curso_no_crecen_con_los_ejercicios()
+    {
+        var http = await api.AthleteAsync();
+        string[] exercises = [.. (await http.ReadAsync("/ejercicios")).AsArray().Where(e => e!.Text("loadType") == "Barbell").Take(6).Select(e => e!.Text("id"))];
+        Assert.Equal(6, exercises.Length);
+        for (var day = 3; day > 0; day--) await DayAsync(day, [.. exercises.Select(id => (id, new[] { 50m + day }))], http);
+
+        async Task<(int Change, int Read)> MeasureAsync(int count)
+        {
+            var session = await http.SendAsync("/sesiones");
+            var path = $"/sesiones/{session.Text("id")}";
+            foreach (var id in exercises[..count]) session = await http.SendAsync(path + "/ejercicios", new { exerciseId = id });
+            Assert.All(session["entries"]!.AsArray(), e => Assert.Equal(51, e!["last"]![0]!["weight"]!.Number("value")));
+            var change = await api.Queries.DuringAsync(() => http.SendAsync($"{path}/ejercicios/{Entry(session)}/series", new { type = "Working", weight = Kg(60), reps = 5 }));
+            var read = await api.Queries.DuringAsync(() => http.ReadAsync("/sesiones/activa"));
+            await http.SendAsync(path + "/cancelar");
+            return (change, read);
+        }
+
+        var one = await MeasureAsync(1);
+        Assert.True(one is { Change: > 0, Read: > 0 });
+        Assert.Equal(one, await MeasureAsync(6));
+    }
+
+    [Fact]
+    public async Task La_ultima_vez_de_un_ejercicio_es_la_mas_reciente_con_series()
+    {
+        var (http, other) = (await api.AthleteAsync(), await api.AthleteAsync());
+        var (bench, row) = (await http.ExerciseAsync(Bench), await http.ExerciseAsync(Row));
+        await DayAsync(1, [(bench, [999m])], other);
+        await DayAsync(2, [(bench, []), (row, [70m])], http); // Añadido, pero sin hacer.
+        await DayAsync(4, [(bench, [60m]), (row, [40m]), (bench, [80m, 82.5m]), (bench, [])], http); // Dos veces en la misma sesión.
+        await DayAsync(6, [(bench, [50m])], http);
+
+        var session = await http.SendAsync("/sesiones");
+        foreach (var id in new[] { bench, row, bench, await http.ExerciseAsync("Plancha frontal") }) session = await http.SendAsync($"/sesiones/{session.Text("id")}/ejercicios", new { exerciseId = id });
+        var last = session["entries"]!.AsArray().Select(e => e!["last"]?.AsArray().Select(s => s!["weight"]!.Number("value")));
+        Assert.Equal([[80m, 82.5m], [70m], [80m, 82.5m], null], last);
+        Assert.Equal([true, true, true, false], session["entries"]!.AsArray().Select(e => e!["suggestion"] is not null));
+    }
+
+    /// <summary>Una sesión pasada y terminada: por cada ejercicio, el peso de sus series.</summary>
+    private static async Task DayAsync(int daysAgo, (string Exercise, decimal[] Kilos)[] entries, HttpClient http)
+    {
+        var start = DateTime.UtcNow.AddDays(-daysAgo);
+        var session = await http.SendAsync("/sesiones", new { startedAt = start });
+        var path = $"/sesiones/{session.Text("id")}";
+        foreach (var (exercise, kilos) in entries)
+        {
+            session = await http.SendAsync(path + "/ejercicios", new { exerciseId = exercise });
+            var entry = Entry(session, session["entries"]!.AsArray().Count - 1);
+            foreach (var kg in kilos) await http.SendAsync($"{path}/ejercicios/{entry}/series", new { type = "Working", weight = Kg(kg), reps = 5 });
+        }
+        await http.SendAsync(path + "/terminar", new { finishedAt = start.AddHours(1) });
+    }
+
+    [Fact]
     public async Task Reabrir_y_corregir_recalcula_los_records()
     {
         var http = await api.AthleteAsync();

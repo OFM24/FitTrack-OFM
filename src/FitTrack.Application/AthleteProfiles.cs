@@ -1,6 +1,7 @@
 using FitTrack.Domain.Athletes;
 using FitTrack.Domain.Common;
 using FitTrack.Domain.Ports;
+using FitTrack.Domain.Workouts;
 
 namespace FitTrack.Application;
 
@@ -38,4 +39,7 @@ internal static class Shared
 
     public static async Task<AthleteProfile> GetAsync(this IAthleteRepository athletes, CoreUserId user, CancellationToken ct) =>
         await athletes.FindAsync(user, ct) ?? throw new NotFoundException("Tu perfil no existe. Vuelve a entrar.");
+
+    public static async Task<WorkoutSession> GetAsync(this IWorkoutRepository workouts, CoreUserId user, Guid id, CancellationToken ct) =>
+        await workouts.FindAsync(user, id, ct) ?? throw new NotFoundException("La sesión no existe.");
 }

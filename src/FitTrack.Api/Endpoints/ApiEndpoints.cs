@@ -53,10 +53,10 @@ public static class ApiEndpoints
 
     private static void MapWorkouts(RouteGroupBuilder g)
     {
-        g.MapGet("/", (int? desde, int? cuantas, ClaimsPrincipal me, WorkoutTracking use, CancellationToken ct) => use.HistoryAsync(me.Id(), desde ?? 0, cuantas ?? 20, ct));
+        g.MapGet("/", (int? desde, int? cuantas, ClaimsPrincipal me, WorkoutViews use, CancellationToken ct) => use.HistoryAsync(me.Id(), desde ?? 0, cuantas ?? 20, ct));
         g.MapPost("/", async (StartData data, ClaimsPrincipal me, WorkoutTracking use, CancellationToken ct) => Results.Created((string?)null, await use.StartAsync(me.Id(), data, ct)));
-        g.MapGet("/activa", async (ClaimsPrincipal me, WorkoutTracking use, CancellationToken ct) => await use.ActiveAsync(me.Id(), ct) is { } active ? Results.Ok(active) : Results.NoContent());
-        g.MapGet("/{id:guid}", (Guid id, ClaimsPrincipal me, WorkoutTracking use, CancellationToken ct) => use.GetAsync(me.Id(), id, ct));
+        g.MapGet("/activa", async (ClaimsPrincipal me, WorkoutViews use, CancellationToken ct) => await use.ActiveAsync(me.Id(), ct) is { } active ? Results.Ok(active) : Results.NoContent());
+        g.MapGet("/{id:guid}", (Guid id, ClaimsPrincipal me, WorkoutViews use, CancellationToken ct) => use.GetAsync(me.Id(), id, ct));
         g.MapPut("/{id:guid}", (Guid id, DescribeRequest data, ClaimsPrincipal me, WorkoutTracking use, CancellationToken ct) => use.DescribeAsync(me.Id(), id, data.Name, data.Notes, ct));
         g.MapPost("/{id:guid}/terminar", (Guid id, CompleteRequest data, ClaimsPrincipal me, WorkoutTracking use, CancellationToken ct) => use.CompleteAsync(me.Id(), id, data.FinishedAt, ct));
         g.MapPost("/{id:guid}/cancelar", (Guid id, ClaimsPrincipal me, WorkoutTracking use, CancellationToken ct) => use.CancelAsync(me.Id(), id, ct));
