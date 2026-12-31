@@ -11,7 +11,8 @@ public class ValueObjectTests
         Assert.Equal(45.36m, new Weight(100, WeightUnit.Lb).In(WeightUnit.Kg).Value);
         Assert.Equal(220.46m, new Weight(100, WeightUnit.Kg).In(WeightUnit.Lb).Value);
         Assert.Equal(45.359237m, new Weight(100, WeightUnit.Lb).Kilograms);
-        for (var kg = 0.5m; kg < 300; kg += 0.5m) Assert.Equal(kg, Math.Round(new Weight(kg, WeightUnit.Kg).In(WeightUnit.Lb).In(WeightUnit.Kg).Value * 20) / 20); // Ir y volver no lo cambia.
+        for (var kg = 0.5m; kg < 300; kg += 0.5m)
+            Assert.Equal(kg, Math.Round(new Weight(kg, WeightUnit.Kg).In(WeightUnit.Lb).In(WeightUnit.Kg).Value * 20) / 20); // Ir y volver no lo cambia.
     }
 
     [Theory]

@@ -5,15 +5,7 @@ using FitTrack.Domain.Templates;
 
 namespace FitTrack.Application;
 
-public sealed record TargetData(int Sets, int RestSeconds, int? RepMin = null, int? RepMax = null, int? HoldSeconds = null)
-{
-    internal ExerciseTarget ToTarget(LoadType load)
-    {
-        if (load == LoadType.Time && HoldSeconds is null) throw new DomainException("Los ejercicios por tiempo necesitan una duración objetivo.");
-        if (load != LoadType.Time && (RepMin is null || RepMax is null)) throw new DomainException("Indica el rango de repeticiones de cada ejercicio.");
-        return load == LoadType.Time ? new(Sets, null, new Duration(HoldSeconds!.Value), RestSeconds) : new(Sets, new RepRange(RepMin!.Value, RepMax!.Value), null, RestSeconds);
-    }
-}
+public sealed record TargetData(int Sets, int RestSeconds, int? RepMin = null, int? RepMax = null, int? HoldSeconds = null);
 
 public sealed record TemplateItemData(Guid ExerciseId, TargetData Target, int? Superset = null);
 
@@ -53,22 +45,49 @@ public class WorkoutTemplates(ITemplateRepository templates, IExerciseRepository
         await unit.SaveAsync(ct);
     }
 
-    private async Task<WorkoutTemplate> FindAsync(CoreUserId user, Guid id, CancellationToken ct) => await templates.FindAsync(user, id, ct) ?? throw new NotFoundException("La rutina no existe.");
+    private async Task<WorkoutTemplate> FindAsync(CoreUserId user, Guid id, CancellationToken ct) =>
+        await templates.FindAsync(user, id, ct) ?? throw new NotFoundException("La rutina no existe.");
 
-    private async Task<(IReadOnlyList<TemplateItem>, IReadOnlyDictionary<Guid, Exercise>)> ItemsAsync(CoreUserId user, TemplateData data, WorkoutTemplate? current, CancellationToken ct)
+    private async Task<(IReadOnlyList<TemplateItem>, IReadOnlyDictionary<Guid, Exercise>)> ItemsAsync(
+        CoreUserId user,
+        TemplateData data,
+        WorkoutTemplate? current,
+        CancellationToken ct
+    )
     {
         var used = await exercises.GetAsync(user, [.. data.Exercises.Select(e => e.ExerciseId).Distinct()], ct);
         // Un ejercicio archivado que ya estaba en la rutina no impide cambiar el resto.
         var kept = current?.Exercises.Select(e => e.ExerciseId).ToHashSet() ?? [];
-        var items = data.Exercises.Select(item =>
-        {
-            var exercise = used.GetValueOrDefault(item.ExerciseId) ?? throw new NotFoundException("Uno de los ejercicios no existe.");
-            if (!kept.Contains(exercise.Id)) exercise.EnsureUsableBy(user);
-            return new TemplateItem(exercise.Id, item.Target.ToTarget(exercise.LoadType), item.Superset);
-        }).ToList();
+        var items = data
+            .Exercises.Select(item =>
+            {
+                var exercise = used.GetValueOrDefault(item.ExerciseId) ?? throw new NotFoundException("Uno de los ejercicios no existe.");
+                if (!kept.Contains(exercise.Id))
+                    exercise.EnsureUsableBy(user);
+                var t = item.Target;
+                var target = ExerciseTarget.For(exercise.LoadType, t.Sets, t.RepMin, t.RepMax, t.HoldSeconds, t.RestSeconds);
+                return new TemplateItem(exercise.Id, target, item.Superset);
+            })
+            .ToList();
         return (items, used);
     }
 
-    private static TemplateView View(WorkoutTemplate t, IReadOnlyDictionary<Guid, Exercise> used) => new(t.Id, t.Name, t.Notes,
-        [.. t.Exercises.Select(e => (Item: e, Exercise: used[e.ExerciseId])).Select(x => new TemplateExerciseView(x.Exercise.Id, x.Exercise.Name, x.Exercise.LoadType, x.Exercise.ArchivedAt is not null, TargetView.Of(x.Item.Target)!, x.Item.Superset))]);
+    private static TemplateView View(WorkoutTemplate t, IReadOnlyDictionary<Guid, Exercise> used) =>
+        new(
+            t.Id,
+            t.Name,
+            t.Notes,
+            [
+                .. t
+                    .Exercises.Select(e => (Item: e, Exercise: used[e.ExerciseId]))
+                    .Select(x => new TemplateExerciseView(
+                        x.Exercise.Id,
+                        x.Exercise.Name,
+                        x.Exercise.LoadType,
+                        x.Exercise.ArchivedAt is not null,
+                        TargetView.Of(x.Item.Target)!,
+                        x.Item.Superset
+                    )),
+            ]
+        );
 }

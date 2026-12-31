@@ -23,6 +23,7 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      - run: npm run formato:comprobar
       - run: npm run tipos
       - run: npm run lint
       - run: npm test
@@ -35,6 +36,8 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+      - run: dotnet tool restore
+      - run: dotnet csharpier check src tests
       # Los de la API arrancan su propio MySQL 8.4 con Docker.
       - run: dotnet test -c Release
   imagen:

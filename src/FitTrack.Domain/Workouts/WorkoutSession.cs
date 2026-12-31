@@ -4,12 +4,18 @@ using FitTrack.Domain.Templates;
 
 namespace FitTrack.Domain.Workouts;
 
-public enum WorkoutStatus { InProgress, Completed, Cancelled }
+public enum WorkoutStatus
+{
+    InProgress,
+    Completed,
+    Cancelled,
+}
 
 public sealed record WorkoutSessionCompleted(Guid SessionId, CoreUserId OwnerId, IReadOnlyList<Guid> ExerciseIds) : IDomainEvent;
 
 /// <summary>Una sesión completada vuelve a estar abierta: lo que se dedujo de ella deja de valer hasta que se cierre otra vez.</summary>
-public sealed record WorkoutSessionReopened(Guid SessionId, CoreUserId OwnerId, IReadOnlyList<Guid> ExerciseIds, string Reason) : IDomainEvent;
+public sealed record WorkoutSessionReopened(Guid SessionId, CoreUserId OwnerId, IReadOnlyList<Guid> ExerciseIds, string Reason)
+    : IDomainEvent;
 
 /// <summary>
 /// Entrenamiento de gimnasio. Solo se puede cambiar mientras está <see cref="WorkoutStatus.InProgress"/>:
@@ -17,7 +23,10 @@ public sealed record WorkoutSessionReopened(Guid SessionId, CoreUserId OwnerId, 
 /// </summary>
 public class WorkoutSession : AggregateRoot
 {
-    public const int NameMax = 100, NotesMax = 2000, MaxEntries = 30;
+    public const int NameMax = 100,
+        NotesMax = 2000,
+        MaxEntries = 30;
+
     /// <summary>Margen para relojes de cliente y servidor que no coinciden.</summary>
     private static readonly TimeSpan ClockSkew = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan MaxLength = TimeSpan.FromHours(24);
@@ -27,20 +36,38 @@ public class WorkoutSession : AggregateRoot
 
     private WorkoutSession(CoreUserId owner, string name, DateTime startedAt, DateTime nowUtc)
     {
-        if (startedAt > nowUtc + ClockSkew) throw new DomainException("Un entrenamiento no puede empezar en el futuro.");
+        if (startedAt > nowUtc + ClockSkew)
+            throw new DomainException("Un entrenamiento no puede empezar en el futuro.");
         (OwnerId, Name, StartedAt) = (owner, Text.Required(name, NameMax, "El nombre"), startedAt.ToSecond());
     }
 
-    public static WorkoutSession StartFree(CoreUserId owner, string name, DateTime startedAt, DateTime nowUtc) => new(owner, name, startedAt, nowUtc);
+    public static WorkoutSession StartFree(CoreUserId owner, string name, DateTime startedAt, DateTime nowUtc) =>
+        new(owner, name, startedAt, nowUtc);
 
+    /// <summary>
+    /// Copia la rutina. Un objetivo que no corresponde a cómo se mide el ejercicio no se copia: queda alguno de cuando se podía
+    /// cambiar la medida de un ejercicio que ya estaba en una rutina.
+    /// </summary>
     /// <param name="exercises">Los de la plantilla. Los archivados desde que se creó se omiten.</param>
-    public static WorkoutSession StartFrom(WorkoutTemplate template, CoreUserId owner, IReadOnlyDictionary<Guid, Exercise> exercises, DateTime startedAt, DateTime nowUtc)
+    public static WorkoutSession StartFrom(
+        WorkoutTemplate template,
+        CoreUserId owner,
+        IReadOnlyDictionary<Guid, Exercise> exercises,
+        DateTime startedAt,
+        DateTime nowUtc
+    )
     {
-        if (template.OwnerId != owner) throw new NotFoundException("La rutina no existe.");
+        if (template.OwnerId != owner)
+            throw new NotFoundException("La rutina no existe.");
         var session = new WorkoutSession(owner, template.Name, startedAt, nowUtc) { TemplateId = template.Id };
         foreach (var item in template.Exercises)
+        {
             if (exercises.TryGetValue(item.ExerciseId, out var exercise) && exercise.IsVisibleTo(owner) && exercise.ArchivedAt is null)
-                session._entries.Add(new ExerciseEntry(exercise, session._entries.Count + 1, item.Target, item.Superset));
+            {
+                var target = item.Target.Suits(exercise.LoadType) ? item.Target : null;
+                session._entries.Add(new ExerciseEntry(exercise, session._entries.Count + 1, target, item.Superset));
+            }
+        }
         session.DissolveBrokenSupersets();
         return session;
     }
@@ -66,12 +93,13 @@ public class WorkoutSession : AggregateRoot
         Notes = Text.Optional(notes, NotesMax, "Las notas");
     }
 
-    public ExerciseEntry AddExercise(Exercise exercise, ExerciseTarget? target = null)
+    public ExerciseEntry AddExercise(Exercise exercise)
     {
         Change();
         exercise.EnsureUsableBy(OwnerId);
-        if (_entries.Count >= MaxEntries) throw new DomainException($"Una sesión admite hasta {MaxEntries} ejercicios.");
-        var entry = new ExerciseEntry(exercise, _entries.Count + 1, target, null);
+        if (_entries.Count >= MaxEntries)
+            throw new DomainException($"Una sesión admite hasta {MaxEntries} ejercicios.");
+        var entry = new ExerciseEntry(exercise, _entries.Count + 1, null, null);
         _entries.Add(entry);
         return entry;
     }
@@ -104,9 +132,11 @@ public class WorkoutSession : AggregateRoot
     {
         Change();
         ExerciseEntry[] entries = [.. entryIds.Distinct().Select(Entry)];
-        if (entries.Length < 2) throw new DomainException("Una superserie necesita al menos dos ejercicios.");
+        if (entries.Length < 2)
+            throw new DomainException("Una superserie necesita al menos dos ejercicios.");
         var group = _entries.Max(e => e.Superset ?? 0) + 1;
-        foreach (var entry in entries) entry.JoinSuperset(group);
+        foreach (var entry in entries)
+            entry.JoinSuperset(group);
         DissolveBrokenSupersets();
     }
 
@@ -139,10 +169,14 @@ public class WorkoutSession : AggregateRoot
     {
         Change();
         finishedAt = finishedAt.ToSecond();
-        if (finishedAt < StartedAt) throw new DomainException("La sesión no puede terminar antes de empezar.");
-        if (finishedAt > nowUtc + ClockSkew) throw new DomainException("La sesión no puede terminar en el futuro.");
-        if (finishedAt - StartedAt > MaxLength) throw new DomainException("Una sesión no puede durar más de 24 horas. Corrige la hora de fin.");
-        if (_entries.All(e => e.Sets.Count == 0)) throw new DomainException("Anota al menos una serie antes de terminar, o cancela la sesión.");
+        if (finishedAt < StartedAt)
+            throw new DomainException("La sesión no puede terminar antes de empezar.");
+        if (finishedAt > nowUtc + ClockSkew)
+            throw new DomainException("La sesión no puede terminar en el futuro.");
+        if (finishedAt - StartedAt > MaxLength)
+            throw new DomainException("Una sesión no puede durar más de 24 horas. Corrige la hora de fin.");
+        if (_entries.All(e => e.Sets.Count == 0))
+            throw new DomainException("Anota al menos una serie antes de terminar, o cancela la sesión.");
         (Status, FinishedAt) = (WorkoutStatus.Completed, finishedAt);
         Raise(new WorkoutSessionCompleted(Id, OwnerId, ExerciseIds()));
     }
@@ -156,7 +190,8 @@ public class WorkoutSession : AggregateRoot
     /// <summary>Única forma de corregir una sesión completada. Las canceladas no se reabren.</summary>
     public void Reopen(string reason)
     {
-        if (Status != WorkoutStatus.Completed) throw new DomainException("Solo se puede reabrir una sesión completada.");
+        if (Status != WorkoutStatus.Completed)
+            throw new DomainException("Solo se puede reabrir una sesión completada.");
         ReopenReason = Text.Required(reason, 300, "El motivo");
         (Status, FinishedAt) = (WorkoutStatus.InProgress, null);
         Version++;
@@ -165,21 +200,34 @@ public class WorkoutSession : AggregateRoot
 
     private void Change()
     {
-        if (Status == WorkoutStatus.Completed) throw new DomainException("La sesión está terminada. Reábrela para corregirla.");
-        if (Status == WorkoutStatus.Cancelled) throw new DomainException("La sesión está cancelada y no se puede modificar.");
+        if (Status == WorkoutStatus.Completed)
+            throw new DomainException("La sesión está terminada. Reábrela para corregirla.");
+        if (Status == WorkoutStatus.Cancelled)
+            throw new DomainException("La sesión está cancelada y no se puede modificar.");
         Version++;
     }
 
     private Guid[] ExerciseIds() => [.. _entries.Select(e => e.ExerciseId).Distinct()];
-    private ExerciseEntry Entry(Guid id) => _entries.SingleOrDefault(e => e.Id == id) ?? throw new NotFoundException("El ejercicio no está en la sesión.");
+
+    private ExerciseEntry Entry(Guid id) =>
+        _entries.SingleOrDefault(e => e.Id == id) ?? throw new NotFoundException("El ejercicio no está en la sesión.");
 
     private static void Renumber(IReadOnlyList<ExerciseEntry> order)
     {
-        for (var i = 0; i < order.Count; i++) order[i].MoveTo(i + 1);
+        for (var i = 0; i < order.Count; i++)
+            order[i].MoveTo(i + 1);
     }
 
     private void DissolveBrokenSupersets()
     {
-        foreach (var alone in _entries.Where(e => e.Superset is not null).GroupBy(e => e.Superset).Where(g => g.Count() < 2).SelectMany(g => g).ToList()) alone.JoinSuperset(null);
+        foreach (
+            var alone in _entries
+                .Where(e => e.Superset is not null)
+                .GroupBy(e => e.Superset)
+                .Where(g => g.Count() < 2)
+                .SelectMany(g => g)
+                .ToList()
+        )
+            alone.JoinSuperset(null);
     }
 }

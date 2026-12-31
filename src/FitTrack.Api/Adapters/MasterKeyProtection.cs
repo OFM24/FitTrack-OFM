@@ -9,7 +9,8 @@ namespace FitTrack.Api.Adapters;
 /// <summary>AES-256-GCM: nonce aleatorio, etiqueta y texto cifrado, en ese orden.</summary>
 internal static class Sealed
 {
-    private const int Nonce = 12, Tag = 16;
+    private const int Nonce = 12,
+        Tag = 16;
 
     public static byte[] Close(byte[] key, byte[] plain, byte[]? context = null)
     {
@@ -22,7 +23,8 @@ internal static class Sealed
 
     public static byte[] Open(byte[] key, byte[] data, byte[]? context = null)
     {
-        if (data.Length < Nonce + Tag) throw new CryptographicException("Dato cifrado incompleto.");
+        if (data.Length < Nonce + Tag)
+            throw new CryptographicException("Dato cifrado incompleto.");
         var plain = new byte[data.Length - Nonce - Tag];
         using var aes = new AesGcm(key, Tag);
         aes.Decrypt(data.AsSpan(0, Nonce), data.AsSpan(Nonce + Tag), data.AsSpan(Nonce, Tag), plain, context);
@@ -43,8 +45,11 @@ public class SecretProtector(IOptions<FitTrackOptions> options) : ISecretProtect
 {
     private readonly byte[] _key = Sealed.Derive(options.Value.MasterKey, "fittrack-secretos-v1");
 
-    public string Protect(string plain, string context) => Convert.ToBase64String(Sealed.Close(_key, Encoding.UTF8.GetBytes(plain), Encoding.UTF8.GetBytes(context)));
-    public string Unprotect(string cipher, string context) => Encoding.UTF8.GetString(Sealed.Open(_key, Convert.FromBase64String(cipher), Encoding.UTF8.GetBytes(context)));
+    public string Protect(string plain, string context) =>
+        Convert.ToBase64String(Sealed.Close(_key, Encoding.UTF8.GetBytes(plain), Encoding.UTF8.GetBytes(context)));
+
+    public string Unprotect(string cipher, string context) =>
+        Encoding.UTF8.GetString(Sealed.Open(_key, Convert.FromBase64String(cipher), Encoding.UTF8.GetBytes(context)));
 }
 
 /// <summary>
@@ -55,7 +60,10 @@ public class BrowserStateProtection(byte[] key) : IDataProtectionProvider, IData
 {
     public static BrowserStateProtection From(string masterKey) => new(Sealed.Derive(masterKey, "fittrack-navegador-v1"));
 
-    public IDataProtector CreateProtector(string purpose) => new BrowserStateProtection(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(purpose)));
+    public IDataProtector CreateProtector(string purpose) =>
+        new BrowserStateProtection(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(purpose)));
+
     public byte[] Protect(byte[] plaintext) => Sealed.Close(key, plaintext);
+
     public byte[] Unprotect(byte[] protectedData) => Sealed.Open(key, protectedData);
 }

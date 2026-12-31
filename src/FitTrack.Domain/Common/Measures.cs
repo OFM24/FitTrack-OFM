@@ -4,7 +4,8 @@ public sealed record Repetitions
 {
     public const int Max = 1000;
 
-    public Repetitions(int value) => Value = value is > 0 and <= Max ? value : throw new DomainException($"Las repeticiones van de 1 a {Max}.");
+    public Repetitions(int value) =>
+        Value = value is > 0 and <= Max ? value : throw new DomainException($"Las repeticiones van de 1 a {Max}.");
 
     public int Value { get; }
 }
@@ -16,7 +17,9 @@ public sealed record Distance
     public Distance(decimal meters)
     {
         meters = decimal.Round(meters, 1, MidpointRounding.AwayFromZero);
-        Meters = meters is > 0 and <= MaxMeters ? meters : throw new DomainException("La distancia debe ser mayor que cero (máximo 1000 km).");
+        Meters = meters is > 0 and <= MaxMeters
+            ? meters
+            : throw new DomainException("La distancia debe ser mayor que cero (máximo 1000 km).");
     }
 
     public decimal Meters { get; }
@@ -30,7 +33,10 @@ public sealed record Duration
 {
     public const int MaxSeconds = 7 * 24 * 3600;
 
-    public Duration(int seconds) => Seconds = seconds is > 0 and <= MaxSeconds ? seconds : throw new DomainException("La duración debe ser mayor que cero (máximo 7 días).");
+    public Duration(int seconds) =>
+        Seconds = seconds is > 0 and <= MaxSeconds
+            ? seconds
+            : throw new DomainException("La duración debe ser mayor que cero (máximo 7 días).");
 
     public int Seconds { get; }
 }
@@ -49,7 +55,11 @@ public sealed record Pace
     }
 }
 
-public enum EffortScale { Rpe, Rir }
+public enum EffortScale
+{
+    Rpe,
+    Rir,
+}
 
 /// <summary>Esfuerzo percibido, en la escala en la que se anotó: RPE de 1 a 10 o repeticiones en reserva (RIR) de 0 a 5.</summary>
 public sealed record Rpe
@@ -60,9 +70,12 @@ public sealed record Rpe
         {
             EffortScale.Rpe => value is >= 1 and <= 10 && value * 2 % 1 == 0,
             EffortScale.Rir => value is >= 0 and <= 5 && value % 1 == 0,
-            _ => false
+            _ => false,
         };
-        if (!valid) throw new DomainException(scale == EffortScale.Rir ? "El RIR va de 0 a 5, sin decimales." : "El RPE va de 1 a 10, en medios puntos.");
+        if (!valid)
+            throw new DomainException(
+                scale == EffortScale.Rir ? "El RIR va de 0 a 5, sin decimales." : "El RPE va de 1 a 10, en medios puntos."
+            );
         (Value, Scale) = (value, scale);
     }
 

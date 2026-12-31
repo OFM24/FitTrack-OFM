@@ -5,7 +5,14 @@ using FitTrack.Domain.Templates;
 namespace FitTrack.Domain.Workouts;
 
 /// <summary>Calentamiento y aproximación preparan; las demás son series efectivas. El volumen solo deja fuera el calentamiento.</summary>
-public enum SetType { Warmup, Approach, Working, DropSet, Failure }
+public enum SetType
+{
+    Warmup,
+    Approach,
+    Working,
+    DropSet,
+    Failure,
+}
 
 /// <summary>Datos de una serie, todavía sin comprobar contra el tipo de ejercicio.</summary>
 public sealed record SetData(SetType Type, Weight? Weight, Repetitions? Reps, Duration? Duration, Rpe? Effort, string? Notes = null);
@@ -33,12 +40,15 @@ public class ExerciseEntry
     public IReadOnlyList<SetEntry> Sets => [.. _sets.OrderBy(s => s.Position)];
 
     internal void MoveTo(int position) => Position = position;
+
     internal void JoinSuperset(int? group) => Superset = group;
+
     internal void Annotate(string? notes) => Notes = Text.Optional(notes, 500, "Las notas");
 
     internal SetEntry AddSet(SetData data)
     {
-        if (_sets.Count >= MaxSets) throw new DomainException($"Un ejercicio admite hasta {MaxSets} series por sesión.");
+        if (_sets.Count >= MaxSets)
+            throw new DomainException($"Un ejercicio admite hasta {MaxSets} series por sesión.");
         var set = new SetEntry(_sets.Count + 1, Validated(data));
         _sets.Add(set);
         return set;
@@ -50,24 +60,33 @@ public class ExerciseEntry
     {
         _sets.Remove(Set(setId));
         var order = Sets;
-        for (var i = 0; i < order.Count; i++) order[i].MoveTo(i + 1);
+        for (var i = 0; i < order.Count; i++)
+            order[i].MoveTo(i + 1);
     }
 
     private SetEntry Set(Guid id) => _sets.SingleOrDefault(s => s.Id == id) ?? throw new NotFoundException("La serie no existe.");
 
     private SetData Validated(SetData data)
     {
-        if (!Enum.IsDefined(data.Type)) throw new DomainException("El tipo de serie no es válido.");
+        if (!Enum.IsDefined(data.Type))
+            throw new DomainException("El tipo de serie no es válido.");
         if (LoadType == LoadType.Time)
         {
-            if (data.Duration is null) throw new DomainException("Este ejercicio se mide por tiempo: indica la duración.");
-            if (data.Reps is not null) throw new DomainException("Este ejercicio se mide por tiempo: no lleva repeticiones.");
+            if (data.Duration is null)
+                throw new DomainException("Este ejercicio se mide por tiempo: indica la duración.");
+            if (data.Reps is not null)
+                throw new DomainException("Este ejercicio se mide por tiempo: no lleva repeticiones.");
             return data;
         }
-        if (data.Reps is null) throw new DomainException("Indica las repeticiones.");
-        if (data.Duration is not null) throw new DomainException("La duración solo se anota en los ejercicios por tiempo.");
-        if (LoadType == LoadType.Bodyweight) return data; // Sin peso o a cero es solo el cuerpo; con peso, lastre.
-        return data.Weight is { Value: > 0 } ? data : throw new DomainException("Indica el peso. Solo puede ser cero en los ejercicios con el peso del cuerpo.");
+        if (data.Reps is null)
+            throw new DomainException("Indica las repeticiones.");
+        if (data.Duration is not null)
+            throw new DomainException("La duración solo se anota en los ejercicios por tiempo.");
+        if (LoadType == LoadType.Bodyweight)
+            return data; // Sin peso o a cero es solo el cuerpo; con peso, lastre.
+        return data.Weight is { Value: > 0 }
+            ? data
+            : throw new DomainException("Indica el peso. Solo puede ser cero en los ejercicios con el peso del cuerpo.");
     }
 }
 
@@ -98,5 +117,12 @@ public class SetEntry
     internal void MoveTo(int position) => Position = position;
 
     internal void Change(SetData data) =>
-        (Type, Weight, Reps, Duration, Effort, Notes) = (data.Type, data.Weight, data.Reps, data.Duration, data.Effort, Text.Optional(data.Notes, 300, "La nota"));
+        (Type, Weight, Reps, Duration, Effort, Notes) = (
+            data.Type,
+            data.Weight,
+            data.Reps,
+            data.Duration,
+            data.Effort,
+            Text.Optional(data.Notes, 300, "La nota")
+        );
 }

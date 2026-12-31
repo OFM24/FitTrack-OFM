@@ -35,6 +35,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private Dictionary<string, string> _settings = [];
     public FakeSso Sso { get; } = new();
     public FakeStrava Strava { get; } = new();
+    public QueryCounter Queries { get; } = new();
 
     public async Task InitializeAsync()
     {
@@ -45,7 +46,10 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             await _container.StartAsync();
             server = _container.GetConnectionString();
         }
-        Connection = new MySqlConnectionStringBuilder(server) { Database = "fittrack_test_" + Guid.NewGuid().ToString("N") }.ConnectionString;
+        Connection = new MySqlConnectionStringBuilder(server)
+        {
+            Database = "fittrack_test_" + Guid.NewGuid().ToString("N"),
+        }.ConnectionString;
     }
 
     /// <summary>Otra instancia con la misma base de datos y ajustes distintos.</summary>
@@ -54,28 +58,44 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
-        foreach (var (key, value) in new Dictionary<string, string>
-        {
-            ["ConnectionStrings:FitTrack"] = Connection, ["FitTrack:MasterKey"] = Convert.ToBase64String(new byte[32]),
-            ["FitTrack:Sso:Authority"] = FakeSso.Url, ["FitTrack:Sso:ClientId"] = "fittrack", ["FitTrack:Sso:ClientSecret"] = "secreto-sso",
-            ["FitTrack:Strava:ClientId"] = "77", ["FitTrack:Strava:ClientSecret"] = "secreto-strava"
-        }.Concat(_settings)) builder.UseSetting(key, value);
+        foreach (
+            var (key, value) in new Dictionary<string, string>
+            {
+                ["ConnectionStrings:FitTrack"] = Connection,
+                ["FitTrack:MasterKey"] = Convert.ToBase64String(new byte[32]),
+                ["FitTrack:Sso:Authority"] = FakeSso.Url,
+                ["FitTrack:Sso:ClientId"] = "fittrack",
+                ["FitTrack:Sso:ClientSecret"] = "secreto-sso",
+                ["FitTrack:Strava:ClientId"] = "77",
+                ["FitTrack:Strava:ClientSecret"] = "secreto-strava",
+            }.Concat(_settings)
+        )
+            builder.UseSetting(key, value);
         builder.ConfigureTestServices(s =>
         {
-            s.AddHttpClient<IStravaGateway, StravaClient>().ConfigurePrimaryHttpMessageHandler(() => Strava).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+            s.ConfigureDbContext<FitTrackDbContext>(o => o.AddInterceptors(Queries));
+            s.AddHttpClient<IStravaGateway, StravaClient>()
+                .ConfigurePrimaryHttpMessageHandler(() => Strava)
+                .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
             s.PostConfigure<OpenIdConnectOptions>("Sso", o =>
             {
                 o.Backchannel = new HttpClient(Sso);
-                o.ConfigurationManager = new ConfigurationManager<OpenIdConnectConfiguration>(FakeSso.Url + ".well-known/openid-configuration", new OpenIdConnectConfigurationRetriever(), o.Backchannel);
+                o.ConfigurationManager = new ConfigurationManager<OpenIdConnectConfiguration>(
+                    FakeSso.Url + ".well-known/openid-configuration",
+                    new OpenIdConnectConfigurationRetriever(),
+                    o.Backchannel
+                );
             });
         });
     }
 
     async Task IAsyncLifetime.DisposeAsync()
     {
-        await using (var scope = Services.CreateAsyncScope()) await scope.ServiceProvider.GetRequiredService<FitTrackDbContext>().Database.EnsureDeletedAsync();
+        await using (var scope = Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<FitTrackDbContext>().Database.EnsureDeletedAsync();
         await base.DisposeAsync();
-        if (_container is not null) await _container.DisposeAsync();
+        if (_container is not null)
+            await _container.DisposeAsync();
     }
 
     public HttpClient Anonymous()
@@ -91,7 +111,10 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         var go = await http.GetAsync("/api/sso/entrar");
         Assert.Equal(HttpStatusCode.Redirect, go.StatusCode);
         var q = HttpUtility.ParseQueryString(go.Headers.Location!.Query);
-        Assert.Equal(("code", "fittrack", "S256", "openid profile roles"), (q["response_type"], q["client_id"], q["code_challenge_method"], q["scope"]));
+        Assert.Equal(
+            ("code", "fittrack", "S256", "openid profile roles"),
+            (q["response_type"], q["client_id"], q["code_challenge_method"], q["scope"])
+        );
         (Sso.Person, Sso.Nonce, Sso.Challenge) = ((user, "Ana Núñez", roles, session), q["nonce"], q["code_challenge"]);
         return (await http.GetAsync($"/api/sso/vuelta?code=codigo&state={Uri.EscapeDataString(q["state"]!)}")).Headers.Location!.ToString();
     }
@@ -111,6 +134,14 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await using var command = new MySqlCommand(sql, connection);
         return (T)Convert.ChangeType((await command.ExecuteScalarAsync())!, typeof(T));
     }
+
+    public async Task ExecuteAsync(string sql)
+    {
+        await using var connection = new MySqlConnection(Connection);
+        await connection.OpenAsync();
+        await using var command = new MySqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
 }
 
 public static class HttpExtensions
@@ -124,7 +155,9 @@ public static class HttpExtensions
     }
 
     public static Task<JsonNode> ReadAsync(this HttpClient http, string path) => http.GetAsync("/api" + path).JsonAsync();
-    public static Task<JsonNode> SendAsync(this HttpClient http, string path, object? body = null) => http.PostAsJsonAsync("/api" + path, body ?? new { }).JsonAsync();
+
+    public static Task<JsonNode> SendAsync(this HttpClient http, string path, object? body = null) =>
+        http.PostAsJsonAsync("/api" + path, body ?? new { }).JsonAsync();
 
     public static async Task<HttpStatusCode> StatusAsync(this Task<HttpResponseMessage> request) => (await request).StatusCode;
 
@@ -132,6 +165,8 @@ public static class HttpExtensions
         (await http.ReadAsync("/ejercicios")).AsArray().Single(e => e!["name"]!.GetValue<string>() == name)!.Text("id");
 
     public static string Text(this JsonNode node, string property) => node[property]!.GetValue<string>();
+
     public static decimal Number(this JsonNode node, string property) => node[property]!.GetValue<decimal>();
+
     public static object Kg(decimal value) => new { value, unit = "Kg" };
 }

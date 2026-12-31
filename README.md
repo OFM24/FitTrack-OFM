@@ -130,6 +130,7 @@ cd web && npm run tipos-api && npm run tipos
 ```bash
 dotnet test tests/FitTrack.Tests      # dominio y arquitectura, sin nada más
 dotnet test tests/FitTrack.Api.Tests  # API completa; usa Docker para MySQL 8.4
+dotnet tool restore && dotnet csharpier format src tests  # formato del back; el del front, «npm run formato» en web
 ```
 
 Para usar otro servidor MySQL, define `FITTRACK_TEST_MYSQL` con una cadena de conexión sin base de datos.

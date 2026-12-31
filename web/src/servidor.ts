@@ -1,11 +1,28 @@
 import { crearApi, type Metodo } from '@ofm24/ui';
 import { QueryClient, queryOptions } from '@tanstack/react-query';
-import type { ExerciseProgress, ExerciseView, LiftPaths, Overview, ProfileData, RecordBook, RunView, SessionView, StravaStatus, TemplateView, WeightUnit } from './api.gen';
+import type {
+  ExerciseProgress,
+  ExerciseView,
+  LiftPaths,
+  Overview,
+  ProfileData,
+  RecordBook,
+  RunView,
+  SessionView,
+  StravaStatus,
+  TemplateView,
+  WeightUnit
+} from './api.gen';
 
-export interface Yo { name: string | null; preferredUnit: WeightUnit }
+export interface Yo {
+  name: string | null;
+  preferredUnit: WeightUnit;
+}
 
 let conSesion = false;
-export const sesionAbierta = (abierta: boolean) => { conSesion = abierta; };
+export const sesionAbierta = (abierta: boolean) => {
+  conSesion = abierta;
+};
 
 const pedir = crearApi({
   cabeceras: () => ({ 'X-Requested-With': 'panel' }),
@@ -39,15 +56,22 @@ export function crearCliente() {
   return cliente;
 }
 
-const leer = <T>(...ruta: [string, ...string[]]) => queryOptions({ queryKey: ruta, queryFn: ({ signal }) => api<T>('GET', '/' + ruta.join('/'), undefined, signal) });
+const leer = <T>(...ruta: [string, ...string[]]) =>
+  queryOptions({ queryKey: ruta, queryFn: ({ signal }) => api<T>('GET', '/' + ruta.join('/'), undefined, signal) });
 export const consultas = {
   basicos: leer<LiftPaths>('basicos'),
-  resumen: queryOptions({ queryKey: ['resumen'], queryFn: () => api<Overview>('GET', '/resumen?zona=' + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)) }),
+  resumen: queryOptions({
+    queryKey: ['resumen'],
+    queryFn: () => api<Overview>('GET', '/resumen?zona=' + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone))
+  }),
   activa: leer<SessionView | null>('sesiones', 'activa'),
   sesion: (id: string) => leer<SessionView>('sesiones', id),
   rutinas: leer<TemplateView[]>('rutinas'),
   ejercicios: leer<ExerciseView[]>('ejercicios'),
-  todosLosEjercicios: queryOptions({ queryKey: ['ejercicios', 'todos'], queryFn: () => api<ExerciseView[]>('GET', '/ejercicios?archivados=true') }),
+  todosLosEjercicios: queryOptions({
+    queryKey: ['ejercicios', 'todos'],
+    queryFn: () => api<ExerciseView[]>('GET', '/ejercicios?archivados=true')
+  }),
   evolucion: (id: string) => leer<ExerciseProgress>('ejercicios', id, 'evolucion'),
   records: leer<RecordBook>('records'),
   strava: leer<StravaStatus>('strava'),
@@ -58,7 +82,8 @@ export const consultas = {
 const PAGINA = 20;
 /** Lista que se pide por páginas con ?desde= y ?cuantas=. */
 export const porPaginas = <T>(ruta: string) => ({
-  queryKey: [ruta, 'paginas'], initialPageParam: 0,
+  queryKey: [ruta, 'paginas'],
+  initialPageParam: 0,
   queryFn: ({ pageParam }: { pageParam: number }) => api<T[]>('GET', `/${ruta}?desde=${pageParam}&cuantas=${PAGINA}`),
-  getNextPageParam: (ultima: T[], todas: T[][]) => ultima.length < PAGINA ? undefined : todas.length * PAGINA
+  getNextPageParam: (ultima: T[], todas: T[][]) => (ultima.length < PAGINA ? undefined : todas.length * PAGINA)
 });

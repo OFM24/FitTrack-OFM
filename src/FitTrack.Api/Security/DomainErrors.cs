@@ -8,17 +8,25 @@ public class DomainErrors(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext http)
     {
-        try { await next(http); }
+        try
+        {
+            await next(http);
+        }
         catch (DomainException error) when (!http.Response.HasStarted)
         {
-            await Results.Problem(error.Message, statusCode: error switch
-            {
-                NotFoundException => StatusCodes.Status404NotFound,
-                ForbiddenException => StatusCodes.Status403Forbidden,
-                ConflictException => StatusCodes.Status409Conflict,
-                StravaUnavailableException => StatusCodes.Status503ServiceUnavailable,
-                _ => StatusCodes.Status400BadRequest
-            }).ExecuteAsync(http);
+            await Results
+                .Problem(
+                    error.Message,
+                    statusCode: error switch
+                    {
+                        NotFoundException => StatusCodes.Status404NotFound,
+                        ForbiddenException => StatusCodes.Status403Forbidden,
+                        ConflictException => StatusCodes.Status409Conflict,
+                        StravaUnavailableException => StatusCodes.Status503ServiceUnavailable,
+                        _ => StatusCodes.Status400BadRequest,
+                    }
+                )
+                .ExecuteAsync(http);
         }
     }
 }

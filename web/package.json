@@ -8,6 +8,8 @@
     "lint": "oxlint --deny-warnings src pruebas",
     "test": "vitest run",
     "build": "vite build",
+    "formato": "prettier --write .",
+    "formato:comprobar": "prettier --check .",
     "tipos-api": "npx --yes -p typescript@5 -p openapi-typescript@7.13.0 openapi-typescript openapi.json -o src/api.gen.ts --root-types --root-types-no-schema-prefix"
   },
   "dependencies": {
@@ -27,6 +29,7 @@
     "@vitejs/plugin-react": "6.4.0",
     "jsdom": "31.3.0",
     "oxlint": "1.100.0",
+    "prettier": "3.10.3",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
     "vite": "8.4.6",

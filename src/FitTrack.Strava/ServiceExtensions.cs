@@ -24,8 +24,10 @@ public static class ServiceExtensions
     {
         var section = configuration.GetSection("FitTrack:Strava");
         services.Configure<StravaOptions>(section);
-        if (section.GetValue<bool>(nameof(StravaOptions.Simulated))) services.AddSingleton<IStravaGateway, SimulatedStrava>();
-        else services.AddHttpClient<IStravaGateway, StravaClient>(http => http.Timeout = TimeSpan.FromSeconds(20));
+        if (section.GetValue<bool>(nameof(StravaOptions.Simulated)))
+            services.AddSingleton<IStravaGateway, SimulatedStrava>();
+        else
+            services.AddHttpClient<IStravaGateway, StravaClient>(http => http.Timeout = TimeSpan.FromSeconds(20));
         return services;
     }
 }

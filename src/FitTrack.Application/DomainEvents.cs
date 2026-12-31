@@ -18,7 +18,8 @@ public class DomainEventDispatcher(IEnumerable<IDomainEventHandler> handlers) : 
 {
     public async Task DispatchAsync(IReadOnlyList<IDomainEvent> events, CancellationToken ct = default)
     {
-        foreach (var handler in handlers) await handler.HandleAsync(events, ct);
+        foreach (var handler in handlers)
+            await handler.HandleAsync(events, ct);
     }
 }
 
@@ -27,31 +28,47 @@ public class UpdatePersonalRecords(IWorkoutRepository workouts, IRunRepository r
 {
     public async Task HandleAsync(IReadOnlyList<IDomainEvent> events, CancellationToken ct = default)
     {
-        var exercises = events.SelectMany(e => e switch
-        {
-            WorkoutSessionCompleted c => c.ExerciseIds.Select(id => (c.OwnerId, Exercise: id)),
-            WorkoutSessionReopened r => r.ExerciseIds.Select(id => (r.OwnerId, Exercise: id)),
-            _ => []
-        }).Distinct();
+        var exercises = events
+            .SelectMany(e =>
+                e switch
+                {
+                    WorkoutSessionCompleted c => c.ExerciseIds.Select(id => (c.OwnerId, Exercise: id)),
+                    WorkoutSessionReopened r => r.ExerciseIds.Select(id => (r.OwnerId, Exercise: id)),
+                    _ => [],
+                }
+            )
+            .Distinct();
         foreach (var (owner, exercise) in exercises)
-            Synchronize(owner, await records.OfExerciseAsync(owner, exercise, ct), PersonalRecordDetector.ForExercise(exercise, await workouts.CompletedWithAsync(owner, exercise, ct)));
+            Synchronize(
+                owner,
+                await records.OfExerciseAsync(owner, exercise, ct),
+                PersonalRecordDetector.ForExercise(exercise, await workouts.CompletedWithAsync(owner, exercise, ct))
+            );
 
-        var runners = events.Select(e => e switch
-        {
-            RunningActivityLogged l => l.OwnerId,
-            RunningActivityImportedFromStrava i => i.OwnerId,
-            RunningActivityDeleted d => d.OwnerId,
-            _ => null
-        }).OfType<CoreUserId>().Distinct();
-        foreach (var owner in runners) Synchronize(owner, await records.OfRunningAsync(owner, ct), PersonalRecordDetector.ForRunning(await runs.AllAsync(owner, ct)));
+        var runners = events
+            .Select(e =>
+                e switch
+                {
+                    RunningActivityLogged l => l.OwnerId,
+                    RunningActivityImportedFromStrava i => i.OwnerId,
+                    RunningActivityDeleted d => d.OwnerId,
+                    _ => null,
+                }
+            )
+            .OfType<CoreUserId>()
+            .Distinct();
+        foreach (var owner in runners)
+            Synchronize(owner, await records.OfRunningAsync(owner, ct), PersonalRecordDetector.ForRunning(await runs.AllAsync(owner, ct)));
     }
 
     /// <summary>Solo toca lo que cambia: los récords que siguen siendo válidos no se anuncian otra vez.</summary>
     private void Synchronize(CoreUserId owner, IReadOnlyList<PersonalRecord> stored, IReadOnlyList<RecordMark> expected)
     {
         var current = stored.ToDictionary(r => r.Mark);
-        foreach (var (_, obsolete) in current.ExceptBy(expected, r => r.Key)) records.Remove(obsolete);
-        foreach (var mark in expected.Where(m => !current.ContainsKey(m))) records.Add(new PersonalRecord(owner, mark));
+        foreach (var (_, obsolete) in current.ExceptBy(expected, r => r.Key))
+            records.Remove(obsolete);
+        foreach (var mark in expected.Where(m => !current.ContainsKey(m)))
+            records.Add(new PersonalRecord(owner, mark));
     }
 }
 
@@ -64,8 +81,14 @@ public class LogDomainEvents(ILogger<LogDomainEvents> log) : IDomainEventHandler
         {
             var id = e switch
             {
-                WorkoutSessionCompleted x => x.SessionId, WorkoutSessionReopened x => x.SessionId, ExerciseCreated x => x.ExerciseId, PersonalRecordBroken x => x.RecordId,
-                RunningActivityImportedFromStrava x => x.ActivityId, RunningActivityLogged x => x.ActivityId, RunningActivityDeleted x => x.ActivityId, _ => Guid.Empty
+                WorkoutSessionCompleted x => x.SessionId,
+                WorkoutSessionReopened x => x.SessionId,
+                ExerciseCreated x => x.ExerciseId,
+                PersonalRecordBroken x => x.RecordId,
+                RunningActivityImportedFromStrava x => x.ActivityId,
+                RunningActivityLogged x => x.ActivityId,
+                RunningActivityDeleted x => x.ActivityId,
+                _ => Guid.Empty,
             };
             log.LogInformation("Evento {Event} ({Id})", e.GetType().Name, id);
         }

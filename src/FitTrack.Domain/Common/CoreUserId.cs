@@ -7,7 +7,8 @@ public sealed record CoreUserId
 
     public Guid Value { get; }
 
-    public static CoreUserId Parse(string? text) => Guid.TryParse(text, out var id) ? new(id) : throw new DomainException("El identificador del usuario no es válido.");
+    public static CoreUserId Parse(string? text) =>
+        Guid.TryParse(text, out var id) ? new(id) : throw new DomainException("El identificador del usuario no es válido.");
 
     public override string ToString() => Value.ToString();
 }

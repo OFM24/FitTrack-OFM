@@ -3,7 +3,8 @@ import type { EntryView, SessionView } from '../api.gen';
 /** Series que cuentan para el objetivo: ni calentamiento ni aproximación. */
 export const hechas = (e: EntryView) => e.sets.filter(s => s.type !== 'Warmup' && s.type !== 'Approach').length;
 export const completo = (e: EntryView) => e.target !== null && hechas(e) >= e.target.sets;
-export const progreso = (e: EntryView) => e.target ? `${hechas(e)} de ${e.target.sets}` : `${e.sets.length} ${e.sets.length === 1 ? 'serie' : 'series'}`;
+export const progreso = (e: EntryView) =>
+  e.target ? `${hechas(e)} de ${e.target.sets}` : `${e.sets.length} ${e.sets.length === 1 ? 'serie' : 'series'}`;
 
 /** Por dónde seguir: lo primero sin terminar a partir de ahí y, si no queda nada, lo de antes. */
 export function pendiente(sesion: SessionView, desde = -1): EntryView | undefined {

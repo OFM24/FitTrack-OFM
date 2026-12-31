@@ -68,10 +68,24 @@ public class FitTrackDbContext(DbContextOptions<FitTrackDbContext> options) : Db
             Column(e, x => x.Pattern, "pattern");
             Column(e, x => x.LoadType, "load_type");
             Column(e, x => x.ArchivedAt, "archived_at");
-            e.Property(x => x.SecondaryMuscles).HasField("_secondaryMuscles").UsePropertyAccessMode(PropertyAccessMode.Field).HasColumnName("secondary_muscles").HasColumnType("json")
-                .HasConversion(m => JsonSerializer.Serialize(m.Select(x => x.ToString()), JsonSerializerOptions.Default),
-                    json => JsonSerializer.Deserialize<List<string>>(json, JsonSerializerOptions.Default)!.Select(Enum.Parse<MuscleGroup>).ToList(),
-                    new ValueComparer<IReadOnlyList<MuscleGroup>>((a, b) => a!.SequenceEqual(b!), m => m.Aggregate(0, HashCode.Combine), m => m.ToList()));
+            e.Property(x => x.SecondaryMuscles)
+                .HasField("_secondaryMuscles")
+                .UsePropertyAccessMode(PropertyAccessMode.Field)
+                .HasColumnName("secondary_muscles")
+                .HasColumnType("json")
+                .HasConversion(
+                    m => JsonSerializer.Serialize(m.Select(x => x.ToString()), JsonSerializerOptions.Default),
+                    json =>
+                        JsonSerializer
+                            .Deserialize<List<string>>(json, JsonSerializerOptions.Default)!
+                            .Select(Enum.Parse<MuscleGroup>)
+                            .ToList(),
+                    new ValueComparer<IReadOnlyList<MuscleGroup>>(
+                        (a, b) => a!.SequenceEqual(b!),
+                        m => m.Aggregate(0, HashCode.Combine),
+                        m => m.ToList()
+                    )
+                );
         });
         model.Entity<WorkoutTemplate>(e =>
         {
@@ -125,12 +139,15 @@ public class FitTrackDbContext(DbContextOptions<FitTrackDbContext> options) : Db
             Column(e, x => x.Duration, "duration_seconds");
             Column(e, x => x.Notes, "notes");
             e.OwnsOne(x => x.Weight, w => MapWeight(w, "weight"));
-            e.OwnsOne(x => x.Effort, r =>
-            {
-                r.Property(x => x.Value).HasColumnName("effort_value").HasColumnType("decimal(3,1)");
-                r.Property(x => x.Scale).HasColumnName("effort_scale");
-                r.Ignore(x => x.InReserve);
-            });
+            e.OwnsOne(
+                x => x.Effort,
+                r =>
+                {
+                    r.Property(x => x.Value).HasColumnName("effort_value").HasColumnType("decimal(3,1)");
+                    r.Property(x => x.Scale).HasColumnName("effort_scale");
+                    r.Ignore(x => x.InReserve);
+                }
+            );
         });
         model.Entity<RunningActivity>(e =>
         {
@@ -186,11 +203,18 @@ public class FitTrackDbContext(DbContextOptions<FitTrackDbContext> options) : Db
         });
     }
 
-    private static PropertyBuilder<TProperty> Column<T, TProperty>(EntityTypeBuilder<T> e, Expression<Func<T, TProperty>> property, string name) where T : class => e.Property(property).HasColumnName(name);
+    private static PropertyBuilder<TProperty> Column<T, TProperty>(
+        EntityTypeBuilder<T> e,
+        Expression<Func<T, TProperty>> property,
+        string name
+    )
+        where T : class => e.Property(property).HasColumnName(name);
 
-    private static void Root<T>(EntityTypeBuilder<T> e, string table) where T : AggregateRoot => Child(e, x => x.Id, table);
+    private static void Root<T>(EntityTypeBuilder<T> e, string table)
+        where T : AggregateRoot => Child(e, x => x.Id, table);
 
-    private static void Child<T>(EntityTypeBuilder<T> e, Expression<Func<T, Guid>> id, string table) where T : class
+    private static void Child<T>(EntityTypeBuilder<T> e, Expression<Func<T, Guid>> id, string table)
+        where T : class
     {
         e.ToTable(table);
         // El dominio asigna el identificador: así EF distingue una entidad nueva de una ya guardada.
@@ -198,21 +222,30 @@ public class FitTrackDbContext(DbContextOptions<FitTrackDbContext> options) : Db
     }
 
     /// <summary>Entidades internas de un agregado: se cargan siempre con él y desaparecen con él.</summary>
-    private static void Children<T, TChild>(EntityTypeBuilder<T> e, Expression<Func<T, IEnumerable<TChild>?>> navigation, string field, string foreignKey) where T : class where TChild : class
+    private static void Children<T, TChild>(
+        EntityTypeBuilder<T> e,
+        Expression<Func<T, IEnumerable<TChild>?>> navigation,
+        string field,
+        string foreignKey
+    )
+        where T : class
+        where TChild : class
     {
         e.HasMany(navigation).WithOne().HasForeignKey(foreignKey).IsRequired().OnDelete(DeleteBehavior.Cascade);
         var name = ((MemberExpression)navigation.Body).Member.Name;
         e.Navigation(name).HasField(field).UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
     }
 
-    private static void MapWeight<T>(OwnedNavigationBuilder<T, Weight> w, string prefix) where T : class
+    private static void MapWeight<T>(OwnedNavigationBuilder<T, Weight> w, string prefix)
+        where T : class
     {
         w.Property(x => x.Value).HasColumnName(prefix + "_value").HasColumnType("decimal(7,2)");
         w.Property(x => x.Unit).HasColumnName(prefix + "_unit");
         w.Ignore(x => x.Kilograms);
     }
 
-    private static void MapTarget<T>(OwnedNavigationBuilder<T, ExerciseTarget> t) where T : class
+    private static void MapTarget<T>(OwnedNavigationBuilder<T, ExerciseTarget> t)
+        where T : class
     {
         t.Property(x => x.Sets).HasColumnName("target_sets");
         t.Property(x => x.RepMin).HasColumnName("target_rep_min");
@@ -223,10 +256,24 @@ public class FitTrackDbContext(DbContextOptions<FitTrackDbContext> options) : Db
     }
 
     private sealed class UtcConverter() : ValueConverter<DateTime, DateTime>(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
     private sealed class CoreUserIdConverter() : ValueConverter<CoreUserId, Guid>(v => v.Value, v => new CoreUserId(v));
+
     private sealed class RepetitionsConverter() : ValueConverter<Repetitions, int>(v => v.Value, v => new Repetitions(v));
+
     private sealed class DistanceConverter() : ValueConverter<Distance, decimal>(v => v.Meters, v => new Distance(v));
+
     private sealed class DurationConverter() : ValueConverter<Duration, int>(v => v.Seconds, v => new Duration(v));
-    private sealed class HeartRateZonesConverter() : ValueConverter<HeartRateZones, string>(v => string.Join(',', v.Limits), v => new HeartRateZones(v.Split(',', StringSplitOptions.None).Select(int.Parse).ToList()));
-    private sealed class PaceZonesConverter() : ValueConverter<PaceZones, string>(v => string.Join(',', v.Limits), v => new PaceZones(v.Split(',', StringSplitOptions.None).Select(int.Parse).ToList()));
+
+    private sealed class HeartRateZonesConverter()
+        : ValueConverter<HeartRateZones, string>(
+            v => string.Join(',', v.Limits),
+            v => new HeartRateZones(v.Split(',', StringSplitOptions.None).Select(int.Parse).ToList())
+        );
+
+    private sealed class PaceZonesConverter()
+        : ValueConverter<PaceZones, string>(
+            v => string.Join(',', v.Limits),
+            v => new PaceZones(v.Split(',', StringSplitOptions.None).Select(int.Parse).ToList())
+        );
 }

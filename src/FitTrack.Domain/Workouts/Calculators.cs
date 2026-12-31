@@ -18,15 +18,26 @@ public static class OneRepMaxEstimator
         : decimal.Round(kilograms * (1 + reps / 30m), 2, MidpointRounding.AwayFromZero);
 }
 
-/// <summary>Volumen: peso × repeticiones, en kilogramos y sin las series de calentamiento. Del peso corporal solo cuenta el lastre.</summary>
+/// <summary>
+/// Volumen: peso × repeticiones, en kilogramos y sin las series de calentamiento. Del peso corporal solo cuenta el lastre.
+/// </summary>
 public static class VolumeCalculator
 {
-    public static decimal Of(SetEntry set) => set.Type != SetType.Warmup && set is { Weight: { } weight, Reps: { } reps } ? weight.Kilograms * reps.Value : 0;
+    public static decimal Of(SetEntry set) =>
+        set.Type != SetType.Warmup && set is { Weight: { } weight, Reps: { } reps } ? weight.Kilograms * reps.Value : 0;
+
     public static decimal Of(ExerciseEntry entry) => entry.Sets.Sum(Of);
+
     public static decimal Of(WorkoutSession session) => session.Entries.Sum(Of);
 
     /// <summary>Todo el volumen se atribuye al músculo principal: así la suma de los grupos es la de las sesiones.</summary>
-    public static IReadOnlyDictionary<MuscleGroup, decimal> ByMuscle(IEnumerable<WorkoutSession> sessions, IReadOnlyDictionary<Guid, Exercise> exercises) =>
-        sessions.SelectMany(s => s.Entries).Where(e => exercises.ContainsKey(e.ExerciseId))
-            .GroupBy(e => exercises[e.ExerciseId].PrimaryMuscle).ToDictionary(g => g.Key, g => g.Sum(Of));
+    public static IReadOnlyDictionary<MuscleGroup, decimal> ByMuscle(
+        IEnumerable<WorkoutSession> sessions,
+        IReadOnlyDictionary<Guid, Exercise> exercises
+    ) =>
+        sessions
+            .SelectMany(s => s.Entries)
+            .Where(e => exercises.ContainsKey(e.ExerciseId))
+            .GroupBy(e => exercises[e.ExerciseId].PrimaryMuscle)
+            .ToDictionary(g => g.Key, g => g.Sum(Of));
 }

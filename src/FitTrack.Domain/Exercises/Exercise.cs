@@ -2,16 +2,69 @@ using FitTrack.Domain.Common;
 
 namespace FitTrack.Domain.Exercises;
 
-public enum MuscleGroup { Chest, Back, Shoulders, Biceps, Triceps, Forearms, Quadriceps, Hamstrings, Glutes, Calves, Adductors, Core, Traps, LowerBack }
+public enum MuscleGroup
+{
+    Chest,
+    Back,
+    Shoulders,
+    Biceps,
+    Triceps,
+    Forearms,
+    Quadriceps,
+    Hamstrings,
+    Glutes,
+    Calves,
+    Adductors,
+    Core,
+    Traps,
+    LowerBack,
+}
 
-public enum Equipment { Barbell, EzBar, TrapBar, Dumbbell, Kettlebell, Machine, Cable, Bodyweight, Other }
+public enum Equipment
+{
+    Barbell,
+    EzBar,
+    TrapBar,
+    Dumbbell,
+    Kettlebell,
+    Machine,
+    Cable,
+    Bodyweight,
+    Other,
+}
 
-public enum MovementPattern { HorizontalPush, VerticalPush, HorizontalPull, VerticalPull, Squat, Hinge, Lunge, Core, Isolation, Carry }
+public enum MovementPattern
+{
+    HorizontalPush,
+    VerticalPush,
+    HorizontalPull,
+    VerticalPull,
+    Squat,
+    Hinge,
+    Lunge,
+    Core,
+    Isolation,
+    Carry,
+}
 
 /// <summary>Cómo se mide una serie: con peso y repeticiones, con el cuerpo (y lastre opcional) o por tiempo.</summary>
-public enum LoadType { Barbell, Dumbbell, Machine, Bodyweight, Time }
+public enum LoadType
+{
+    Barbell,
+    Dumbbell,
+    Machine,
+    Bodyweight,
+    Time,
+}
 
-public sealed record ExerciseDetails(string Name, MuscleGroup PrimaryMuscle, IReadOnlyCollection<MuscleGroup> SecondaryMuscles, Equipment Equipment, MovementPattern Pattern, LoadType LoadType);
+public sealed record ExerciseDetails(
+    string Name,
+    MuscleGroup PrimaryMuscle,
+    IReadOnlyCollection<MuscleGroup> SecondaryMuscles,
+    Equipment Equipment,
+    MovementPattern Pattern,
+    LoadType LoadType
+);
 
 public sealed record ExerciseCreated(Guid ExerciseId, CoreUserId OwnerId, string Name) : IDomainEvent;
 
@@ -51,8 +104,12 @@ public class Exercise : AggregateRoot
     public void Edit(CoreUserId user, ExerciseDetails details, bool hasHistory, bool inTemplates)
     {
         EnsureOwnedBy(user);
-        if (inTemplates && (details.LoadType == LoadType.Time) != (LoadType == LoadType.Time)) throw new DomainException("Está en una rutina, con un objetivo que dejaría de tener sentido. Quítalo antes de ella para medirlo de otra forma.");
-        if (hasHistory && details.LoadType != LoadType) throw new DomainException("El tipo de carga no se puede cambiar: ya hay series anotadas con este ejercicio. Crea otro.");
+        if (inTemplates && (details.LoadType == LoadType.Time) != (LoadType == LoadType.Time))
+            throw new DomainException(
+                "Está en una rutina, con un objetivo que dejaría de tener sentido. Quítalo antes de ella para medirlo de otra forma."
+            );
+        if (hasHistory && details.LoadType != LoadType)
+            throw new DomainException("El tipo de carga no se puede cambiar: ya hay series anotadas con este ejercicio. Crea otro.");
         Apply(details);
     }
 
@@ -71,21 +128,32 @@ public class Exercise : AggregateRoot
     /// <summary>Comprueba que el usuario puede añadirlo a una sesión o a una plantilla.</summary>
     public void EnsureUsableBy(CoreUserId user)
     {
-        if (!IsVisibleTo(user)) throw new NotFoundException("El ejercicio no existe.");
-        if (ArchivedAt is not null) throw new DomainException($"«{Name}» está archivado. Recupéralo para volver a usarlo.");
+        if (!IsVisibleTo(user))
+            throw new NotFoundException("El ejercicio no existe.");
+        if (ArchivedAt is not null)
+            throw new DomainException($"«{Name}» está archivado. Recupéralo para volver a usarlo.");
     }
 
     private void EnsureOwnedBy(CoreUserId user)
     {
-        if (IsGlobal) throw new ForbiddenException("Los ejercicios del catálogo no se pueden modificar.");
-        if (OwnerId != user) throw new NotFoundException("El ejercicio no existe.");
+        if (IsGlobal)
+            throw new ForbiddenException("Los ejercicios del catálogo no se pueden modificar.");
+        if (OwnerId != user)
+            throw new NotFoundException("El ejercicio no existe.");
     }
 
     private void Apply(ExerciseDetails d)
     {
-        if (!Enum.IsDefined(d.PrimaryMuscle) || d.SecondaryMuscles.Any(m => !Enum.IsDefined(m)) || !Enum.IsDefined(d.Equipment) || !Enum.IsDefined(d.Pattern) || !Enum.IsDefined(d.LoadType))
+        if (
+            !Enum.IsDefined(d.PrimaryMuscle)
+            || d.SecondaryMuscles.Any(m => !Enum.IsDefined(m))
+            || !Enum.IsDefined(d.Equipment)
+            || !Enum.IsDefined(d.Pattern)
+            || !Enum.IsDefined(d.LoadType)
+        )
             throw new DomainException("La clasificación del ejercicio no es válida.");
-        if (d.SecondaryMuscles.Contains(d.PrimaryMuscle)) throw new DomainException("El músculo principal no puede ser también secundario.");
+        if (d.SecondaryMuscles.Contains(d.PrimaryMuscle))
+            throw new DomainException("El músculo principal no puede ser también secundario.");
         Name = Text.Required(d.Name, NameMax, "El nombre");
         (PrimaryMuscle, Equipment, Pattern, LoadType) = (d.PrimaryMuscle, d.Equipment, d.Pattern, d.LoadType);
         _secondaryMuscles = [.. d.SecondaryMuscles.Distinct()];

@@ -20,6 +20,7 @@ public interface IExerciseRepository
     /// <summary>Los globales y los suyos.</summary>
     Task<IReadOnlyList<Exercise>> ListAsync(CoreUserId user, bool includeArchived, CancellationToken ct = default);
     Task<Exercise?> FindAsync(CoreUserId user, Guid id, CancellationToken ct = default);
+
     /// <summary>Por identificador, incluidos los archivados. Omite los que el usuario no puede ver.</summary>
     Task<IReadOnlyDictionary<Guid, Exercise>> GetAsync(CoreUserId user, IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
     Task<bool> HasHistoryAsync(Guid id, CancellationToken ct = default);
@@ -46,7 +47,15 @@ public interface IWorkoutRepository
 
     /// <summary>Completadas que incluyen el ejercicio, de la más antigua a la más reciente.</summary>
     Task<IReadOnlyList<WorkoutSession>> CompletedWithAsync(CoreUserId user, Guid exerciseId, CancellationToken ct = default);
-    Task<WorkoutSession?> LastWithAsync(CoreUserId user, Guid exerciseId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Cada ejercicio como quedó en la última sesión completada en la que se hizo. Omite los que no se han hecho nunca.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, ExerciseEntry>> LastEntriesAsync(
+        CoreUserId user,
+        IReadOnlyCollection<Guid> exerciseIds,
+        CancellationToken ct = default
+    );
     void Add(WorkoutSession session);
 }
 
@@ -54,17 +63,25 @@ public interface IRunRepository
 {
     Task<RunningActivity?> FindAsync(CoreUserId user, Guid id, CancellationToken ct = default);
     Task<IReadOnlyList<RunningActivity>> HistoryAsync(CoreUserId user, int skip, int take, CancellationToken ct = default);
+
     /// <summary>Para deducir los récords: todas menos las borradas.</summary>
     Task<IReadOnlyList<RunningActivity>> AllAsync(CoreUserId user, CancellationToken ct = default);
     Task<IReadOnlyList<RunningActivity>> InAsync(CoreUserId user, DateRange range, CancellationToken ct = default);
+
     /// <summary>Incluye las borradas aquí, para no importarlas de nuevo.</summary>
-    Task<IReadOnlyDictionary<string, RunningActivity>> ByExternalIdAsync(CoreUserId user, IReadOnlyCollection<string> externalIds, CancellationToken ct = default);
+    Task<IReadOnlyDictionary<string, RunningActivity>> ByExternalIdAsync(
+        CoreUserId user,
+        IReadOnlyCollection<string> externalIds,
+        CancellationToken ct = default
+    );
 
     /// <summary>Importadas de las que aún no se han pedido los parciales, las más recientes primero.</summary>
     Task<IReadOnlyList<RunningActivity>> WithoutSplitsAsync(CoreUserId user, int take, CancellationToken ct = default);
+
+    /// <summary>Todas las que han venido de Strava, incluidas las borradas aquí.</summary>
+    Task<IReadOnlyList<RunningActivity>> ImportedAsync(CoreUserId user, CancellationToken ct = default);
     void Add(RunningActivity run);
     void Remove(RunningActivity run);
-    Task RemoveImportedAsync(CoreUserId user, CancellationToken ct = default);
 }
 
 public interface IRecordRepository
