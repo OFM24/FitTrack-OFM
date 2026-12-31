@@ -20,7 +20,7 @@ public class ExerciseCatalog(IExerciseRepository exercises, IUnitOfWork unit, Ti
     public async Task<ExerciseView> EditAsync(CoreUserId user, Guid id, ExerciseDetails details, CancellationToken ct = default)
     {
         var exercise = await FindAsync(user, id, ct);
-        exercise.Edit(user, details, await exercises.HasHistoryAsync(id, ct));
+        exercise.Edit(user, details, await exercises.HasHistoryAsync(id, ct), await exercises.IsInTemplatesAsync(id, ct));
         await SaveAsync(ct);
         return ExerciseView.Of(exercise);
     }

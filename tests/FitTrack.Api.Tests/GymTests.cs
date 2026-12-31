@@ -44,6 +44,18 @@ public class GymTests(ApiFactory api)
     }
 
     [Fact]
+    public async Task Un_ejercicio_que_esta_en_una_rutina_no_pasa_de_repeticiones_a_tiempo()
+    {
+        var ana = await api.AthleteAsync();
+        var id = (await ana.SendAsync("/ejercicios", Own("Plancha con lastre"))).Text("id");
+        var routine = await ana.SendAsync("/rutinas", new { name = "Core", exercises = new[] { new { exerciseId = id, target = new { sets = 3, repMin = 8, repMax = 12, restSeconds = 60 } } } });
+        Assert.Equal(BadRequest, await ana.PutAsJsonAsync($"/api/ejercicios/{id}", Own("Plancha con lastre", "Time")).StatusAsync());
+        Assert.Equal(OK, await ana.PutAsJsonAsync($"/api/ejercicios/{id}", Own("Plancha con lastre", "Machine")).StatusAsync()); // El objetivo sigue siendo de repeticiones.
+        Assert.Equal(NoContent, await ana.DeleteAsync("/api/rutinas/" + routine.Text("id")).StatusAsync());
+        Assert.Equal(OK, await ana.PutAsJsonAsync($"/api/ejercicios/{id}", Own("Plancha con lastre", "Time")).StatusAsync());
+    }
+
+    [Fact]
     public async Task Los_ejercicios_propios_son_privados_y_se_archivan_sin_perder_historial()
     {
         var (ana, luis) = (await api.AthleteAsync(), await api.AthleteAsync());
