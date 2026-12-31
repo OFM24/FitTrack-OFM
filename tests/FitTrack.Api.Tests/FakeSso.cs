@@ -15,6 +15,9 @@ public sealed class FakeSso : HttpMessageHandler
     private readonly RsaSecurityKey _key = new(RSA.Create(2048)) { KeyId = "k1" };
     public (Guid Id, string Name, string[] Roles, string Session) Person;
     public string? Nonce, Challenge;
+    /// <summary>Para los ataques: fabrica otro token de identidad con esos mismos claims.</summary>
+    public Func<Dictionary<string, object>, string>? Forge;
+    public RsaSecurityKey Key => _key;
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
@@ -28,8 +31,8 @@ public sealed class FakeSso : HttpMessageHandler
         var form = HttpUtility.ParseQueryString(await request.Content!.ReadAsStringAsync(ct));
         Assert.Equal(("codigo", "secreto-sso"), (form["code"], form["client_secret"]));
         Assert.Equal(Challenge, Base64UrlEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(form["code_verifier"]!))));
-        var idToken = Sign(new() { ["sub"] = Person.Id.ToString(), ["name"] = Person.Name, ["nonce"] = Nonce!, ["sid"] = Person.Session, ["roles_aplicacion"] = Person.Roles });
-        return Json(new { access_token = "x", token_type = "Bearer", id_token = idToken });
+        var claims = new Dictionary<string, object> { ["sub"] = Person.Id.ToString(), ["name"] = Person.Name, ["nonce"] = Nonce!, ["sid"] = Person.Session, ["roles_aplicacion"] = Person.Roles };
+        return Json(new { access_token = "x", token_type = "Bearer", id_token = Forge?.Invoke(claims) ?? Sign(claims) });
     }
 
     public string LogoutToken(string session, string audience = "fittrack", bool withEvent = true)

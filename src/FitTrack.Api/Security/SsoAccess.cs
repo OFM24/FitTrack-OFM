@@ -43,6 +43,11 @@ public static class SsoAccess
             cookie.SameSite = SameSiteMode.Lax;
             cookie.SecurePolicy = development ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
         }
+        // ASP.NET no exige firma en el token que llega directo del SSO: se fía del TLS. Aquí se comprueba siempre.
+        o.Events.OnTokenResponseReceived = async context =>
+        {
+            if (!(await ValidateRefreshingAsync(context.TokenEndpointResponse.IdToken, context.Options, context.HttpContext.RequestAborted)).IsValid) context.Fail("El token de identidad no es válido.");
+        };
         o.Events.OnTicketReceived = ReceiveAsync;
         o.Events.OnRemoteFailure = context =>
         {
@@ -110,12 +115,7 @@ public static class SsoAccess
     {
         if (!http.Request.HasFormContentType || (await http.Request.ReadFormAsync(ct))["logout_token"].ToString() is not { Length: > 0 } token) return Results.BadRequest();
         var sso = options.Get(Scheme);
-        var result = await ValidateAsync(token, sso, ct);
-        if (!result.IsValid && result.Exception is SecurityTokenSignatureKeyNotFoundException)
-        {
-            sso.ConfigurationManager!.RequestRefresh(); // El SSO puede haber cambiado de clave.
-            result = await ValidateAsync(token, sso, ct);
-        }
+        var result = await ValidateRefreshingAsync(token, sso, ct);
         // Lleva la misma firma que un token de identidad: lo distinguen el evento y no tener nonce.
         if (!result.IsValid || result.SecurityToken is not JsonWebToken jwt || jwt.TryGetPayloadValue<string>("nonce", out _)
             || !jwt.TryGetPayloadValue<JsonElement>("events", out var events) || events.ValueKind != JsonValueKind.Object || !events.TryGetProperty(LogoutEvent, out _)) return Results.BadRequest();
@@ -126,10 +126,18 @@ public static class SsoAccess
         return Results.Ok();
     }
 
+    private static async Task<TokenValidationResult> ValidateRefreshingAsync(string token, OpenIdConnectOptions sso, CancellationToken ct)
+    {
+        var result = await ValidateAsync(token, sso, ct);
+        if (result.IsValid || result.Exception is not SecurityTokenSignatureKeyNotFoundException) return result;
+        sso.ConfigurationManager!.RequestRefresh(); // El SSO puede haber cambiado de clave.
+        return await ValidateAsync(token, sso, ct);
+    }
+
     private static async Task<TokenValidationResult> ValidateAsync(string token, OpenIdConnectOptions sso, CancellationToken ct)
     {
         var configuration = await sso.ConfigurationManager!.GetConfigurationAsync(ct);
-        return await new JsonWebTokenHandler().ValidateTokenAsync(token, new TokenValidationParameters { ValidIssuer = configuration.Issuer, ValidAudience = sso.ClientId, IssuerSigningKeys = configuration.SigningKeys });
+        return await new JsonWebTokenHandler().ValidateTokenAsync(token, new TokenValidationParameters { ValidIssuer = configuration.Issuer, ValidAudience = sso.ClientId, IssuerSigningKeys = configuration.SigningKeys, ValidAlgorithms = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.RsaSsaPssSha256, SecurityAlgorithms.EcdsaSha256] });
     }
 
     private static ILogger Log(HttpContext http) => http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(SsoAccess));

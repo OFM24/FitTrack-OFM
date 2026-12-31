@@ -2,12 +2,15 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
 using System.Web;
 using FitTrack.Api.Security;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using static System.Net.HttpStatusCode;
 
 namespace FitTrack.Api.Tests;
@@ -35,6 +38,33 @@ public class AccessTests(ApiFactory api)
         Assert.Equal(Unauthorized, await http.GetAsync("/api/sesion").StatusAsync());
         Assert.Equal("/#/acceso/sin-permiso", (await http.GetAsync("/api/sso/vuelta?error=access_denied&state=x")).Headers.Location!.ToString());
         Assert.Equal("/#/acceso/error", (await http.GetAsync("/api/sso/vuelta?code=robado&state=inventado")).Headers.Location!.ToString());
+    }
+
+    [Fact]
+    public async Task Un_token_de_identidad_sin_la_firma_del_SSO_no_abre_sesion()
+    {
+        static string B64(object o) => Base64UrlEncoder.Encode(JsonSerializer.Serialize(o));
+        string Signed(Dictionary<string, object> c, SecurityKey key, string algorithm = SecurityAlgorithms.RsaSha256) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+            { Issuer = FakeSso.Url, Audience = "fittrack", Expires = DateTime.UtcNow.AddMinutes(5), SigningCredentials = new(key, algorithm), Claims = c });
+        var attacks = new Dictionary<string, Func<Dictionary<string, object>, string>>
+        {
+            ["sin firma"] = c => $"{B64(new { alg = "none", typ = "JWT" })}.{Signed(c, api.Sso.Key).Split('.')[1]}.",
+            ["firma vacía"] = c => Signed(c, api.Sso.Key) is var t ? t[..(t.LastIndexOf('.') + 1)] : "",
+            ["HS256 con la clave pública"] = c => Signed(c, new SymmetricSecurityKey(api.Sso.Key.Rsa.ExportSubjectPublicKeyInfo()) { KeyId = "k1" }, SecurityAlgorithms.HmacSha256),
+            ["otra clave con el mismo nombre"] = c => Signed(c, new RsaSecurityKey(RSA.Create(2048)) { KeyId = "k1" })
+        };
+        var opened = new List<string>();
+        try
+        {
+            foreach (var (name, forge) in attacks)
+            {
+                api.Sso.Forge = forge;
+                var http = api.Anonymous();
+                if (await api.EnterAsync(http, Guid.NewGuid(), "s", "atleta") != "/#/acceso/error" || await http.GetAsync("/api/sesion").StatusAsync() != Unauthorized) opened.Add(name);
+            }
+        }
+        finally { api.Sso.Forge = null; }
+        Assert.Empty(opened);
     }
 
     [Fact]
