@@ -5,15 +5,7 @@ using FitTrack.Domain.Templates;
 
 namespace FitTrack.Application;
 
-public sealed record TargetData(int Sets, int RestSeconds, int? RepMin = null, int? RepMax = null, int? HoldSeconds = null)
-{
-    internal ExerciseTarget ToTarget(LoadType load)
-    {
-        if (load == LoadType.Time && HoldSeconds is null) throw new DomainException("Los ejercicios por tiempo necesitan una duración objetivo.");
-        if (load != LoadType.Time && (RepMin is null || RepMax is null)) throw new DomainException("Indica el rango de repeticiones de cada ejercicio.");
-        return load == LoadType.Time ? new(Sets, null, new Duration(HoldSeconds!.Value), RestSeconds) : new(Sets, new RepRange(RepMin!.Value, RepMax!.Value), null, RestSeconds);
-    }
-}
+public sealed record TargetData(int Sets, int RestSeconds, int? RepMin = null, int? RepMax = null, int? HoldSeconds = null);
 
 public sealed record TemplateItemData(Guid ExerciseId, TargetData Target, int? Superset = null);
 
@@ -64,7 +56,9 @@ public class WorkoutTemplates(ITemplateRepository templates, IExerciseRepository
         {
             var exercise = used.GetValueOrDefault(item.ExerciseId) ?? throw new NotFoundException("Uno de los ejercicios no existe.");
             if (!kept.Contains(exercise.Id)) exercise.EnsureUsableBy(user);
-            return new TemplateItem(exercise.Id, item.Target.ToTarget(exercise.LoadType), item.Superset);
+            var t = item.Target;
+            var target = ExerciseTarget.For(exercise.LoadType, t.Sets, t.RepMin, t.RepMax, t.HoldSeconds, t.RestSeconds);
+            return new TemplateItem(exercise.Id, target, item.Superset);
         }).ToList();
         return (items, used);
     }

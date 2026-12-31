@@ -117,6 +117,30 @@ public class WorkoutTests
     }
 
     [Fact]
+    public void Una_rutina_antigua_con_un_objetivo_que_ya_no_corresponde_empieza_sin_el()
+    {
+        var (plank, press) = (Make.Exercise(name: "Plancha"), Make.Exercise(name: "Press"));
+        var template = new WorkoutTemplate(Make.Ana, "Core", null, [new(plank.Id, new(3, new(8, 12), null, 60)), new(press.Id, new(3, new(8, 12), null, 60))]);
+        // Antes se podía cambiar cómo se mide un ejercicio que ya estaba en una rutina.
+        plank.Edit(Make.Ana, new("Plancha", MuscleGroup.Core, [], Equipment.Bodyweight, MovementPattern.Core, LoadType.Time), hasHistory: false, inTemplates: false);
+        var session = WorkoutSession.StartFrom(template, Make.Ana, new Dictionary<Guid, Exercise> { [plank.Id] = plank, [press.Id] = press }, Make.Now, Make.Now);
+        Assert.Null(session.Entries[0].Target);
+        Assert.NotNull(session.Entries[1].Target);
+    }
+
+    [Fact]
+    public void El_objetivo_corresponde_a_como_se_mide_el_ejercicio()
+    {
+        Assert.Throws<DomainException>(() => ExerciseTarget.For(LoadType.Time, 3, 8, 12, null, 60));
+        Assert.Throws<DomainException>(() => ExerciseTarget.For(LoadType.Barbell, 3, 8, null, 30, 60));
+        var (hold, reps) = (ExerciseTarget.For(LoadType.Time, 3, 8, 12, 30, 60), ExerciseTarget.For(LoadType.Bodyweight, 3, 8, 12, 30, 60));
+        Assert.Equal((null, 30), (hold.Reps, hold.HoldSeconds)); // Lo de la otra medida se ignora.
+        Assert.Equal((new RepRange(8, 12), null), (reps.Reps, reps.HoldSeconds));
+        Assert.Equal((true, false), (hold.Suits(LoadType.Time), hold.Suits(LoadType.Barbell)));
+        Assert.Equal((false, true), (reps.Suits(LoadType.Time), reps.Suits(LoadType.Barbell)));
+    }
+
+    [Fact]
     public void Una_rutina_comprueba_sus_objetivos()
     {
         Assert.Throws<DomainException>(() => new RepRange(12, 8));

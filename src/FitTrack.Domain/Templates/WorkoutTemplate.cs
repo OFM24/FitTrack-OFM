@@ -1,4 +1,5 @@
 using FitTrack.Domain.Common;
+using FitTrack.Domain.Exercises;
 
 namespace FitTrack.Domain.Templates;
 
@@ -28,12 +29,27 @@ public sealed record ExerciseTarget
         (Sets, RepMin, RepMax, HoldSeconds, RestSeconds) = (sets, reps?.Min, reps?.Max, hold?.Seconds, restSeconds);
     }
 
+    /// <summary>El que corresponde a cómo se mide el ejercicio. Los datos de la otra medida se ignoran.</summary>
+    public static ExerciseTarget For(LoadType load, int sets, int? repMin, int? repMax, int? holdSeconds, int restSeconds)
+    {
+        if (load == LoadType.Time)
+        {
+            if (holdSeconds is not { } seconds) throw new DomainException("Los ejercicios por tiempo necesitan una duración objetivo.");
+            return new(sets, null, new Duration(seconds), restSeconds);
+        }
+        if (repMin is not { } min || repMax is not { } max) throw new DomainException("Indica el rango de repeticiones de cada ejercicio.");
+        return new(sets, new RepRange(min, max), null, restSeconds);
+    }
+
     public int Sets { get; private init; }
     public int? RepMin { get; private init; }
     public int? RepMax { get; private init; }
     public int? HoldSeconds { get; private init; }
     public int RestSeconds { get; private init; }
     public RepRange? Reps => RepMin is { } min && RepMax is { } max ? new(min, max) : null;
+
+    /// <summary>Tiene sentido para un ejercicio que se mide así.</summary>
+    public bool Suits(LoadType load) => load == LoadType.Time == HoldSeconds is not null;
 }
 
 /// <param name="Superset">Los ejercicios con el mismo número se hacen seguidos, sin descanso entre ellos.</param>

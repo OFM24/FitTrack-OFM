@@ -33,14 +33,23 @@ public class WorkoutSession : AggregateRoot
 
     public static WorkoutSession StartFree(CoreUserId owner, string name, DateTime startedAt, DateTime nowUtc) => new(owner, name, startedAt, nowUtc);
 
+    /// <summary>
+    /// Copia la rutina. Un objetivo que no corresponde a cómo se mide el ejercicio no se copia: queda alguno de cuando se podía
+    /// cambiar la medida de un ejercicio que ya estaba en una rutina.
+    /// </summary>
     /// <param name="exercises">Los de la plantilla. Los archivados desde que se creó se omiten.</param>
     public static WorkoutSession StartFrom(WorkoutTemplate template, CoreUserId owner, IReadOnlyDictionary<Guid, Exercise> exercises, DateTime startedAt, DateTime nowUtc)
     {
         if (template.OwnerId != owner) throw new NotFoundException("La rutina no existe.");
         var session = new WorkoutSession(owner, template.Name, startedAt, nowUtc) { TemplateId = template.Id };
         foreach (var item in template.Exercises)
+        {
             if (exercises.TryGetValue(item.ExerciseId, out var exercise) && exercise.IsVisibleTo(owner) && exercise.ArchivedAt is null)
-                session._entries.Add(new ExerciseEntry(exercise, session._entries.Count + 1, item.Target, item.Superset));
+            {
+                var target = item.Target.Suits(exercise.LoadType) ? item.Target : null;
+                session._entries.Add(new ExerciseEntry(exercise, session._entries.Count + 1, target, item.Superset));
+            }
+        }
         session.DissolveBrokenSupersets();
         return session;
     }
@@ -66,12 +75,12 @@ public class WorkoutSession : AggregateRoot
         Notes = Text.Optional(notes, NotesMax, "Las notas");
     }
 
-    public ExerciseEntry AddExercise(Exercise exercise, ExerciseTarget? target = null)
+    public ExerciseEntry AddExercise(Exercise exercise)
     {
         Change();
         exercise.EnsureUsableBy(OwnerId);
         if (_entries.Count >= MaxEntries) throw new DomainException($"Una sesión admite hasta {MaxEntries} ejercicios.");
-        var entry = new ExerciseEntry(exercise, _entries.Count + 1, target, null);
+        var entry = new ExerciseEntry(exercise, _entries.Count + 1, null, null);
         _entries.Add(entry);
         return entry;
     }
