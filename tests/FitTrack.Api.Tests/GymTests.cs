@@ -50,7 +50,7 @@ public class GymTests(ApiFactory api)
         var id = (await ana.SendAsync("/ejercicios", Own("Plancha con lastre"))).Text("id");
         var routine = await ana.SendAsync("/rutinas", new { name = "Core", exercises = new[] { new { exerciseId = id, target = new { sets = 3, repMin = 8, repMax = 12, restSeconds = 60 } } } });
         Assert.Equal(BadRequest, await ana.PutAsJsonAsync($"/api/ejercicios/{id}", Own("Plancha con lastre", "Time")).StatusAsync());
-        Assert.Equal(OK, await ana.PutAsJsonAsync($"/api/ejercicios/{id}", Own("Plancha con lastre", "Machine")).StatusAsync()); // El objetivo sigue siendo de repeticiones.
+        Assert.Equal(OK, await ana.PutAsJsonAsync($"/api/ejercicios/{id}", Own("Plancha con lastre", "Machine")).StatusAsync()); // Siguen siendo repeticiones.
         Assert.Equal(NoContent, await ana.DeleteAsync("/api/rutinas/" + routine.Text("id")).StatusAsync());
         Assert.Equal(OK, await ana.PutAsJsonAsync($"/api/ejercicios/{id}", Own("Plancha con lastre", "Time")).StatusAsync());
     }
@@ -221,7 +221,8 @@ public class GymTests(ApiFactory api)
         Assert.Equal(Bench, bench.Text("name"));
         Assert.Equal([(80m, true), (90m, true), (85m, false), (95m, true)], bench["points"]!.AsArray().Select(p => (p!.Number("weight"), p!["isRecord"]!.GetValue<bool>())));
         var ids = string.Join(',', Domain.Exercises.BasicLifts.All.Select(id => $"'{id}'"));
-        Assert.Equal(5, await api.QueryAsync<long>($"SELECT COUNT(*) FROM exercises WHERE id IN ({ids}) AND name IN ('Sentadilla trasera con barra', 'Press de banca con barra', 'Peso muerto convencional', 'Press militar con barra', 'Remo con barra')"));
+        const string Names = "'Sentadilla trasera con barra', 'Press de banca con barra', 'Peso muerto convencional', 'Press militar con barra', 'Remo con barra'";
+        Assert.Equal(5, await api.QueryAsync<long>($"SELECT COUNT(*) FROM exercises WHERE id IN ({ids}) AND name IN ({Names})"));
     }
 
     [Fact]

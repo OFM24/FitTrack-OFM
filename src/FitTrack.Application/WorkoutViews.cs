@@ -39,13 +39,9 @@ public class WorkoutViews(IWorkoutRepository workouts, IExerciseRepository exerc
     private static SessionView View(
         WorkoutSession session, WeightUnit unit, IReadOnlyDictionary<Guid, Exercise> used, IReadOnlyDictionary<Guid, ExerciseEntry> last, IReadOnlyList<PersonalRecord> achieved)
     {
-        var muscles = VolumeCalculator.ByMuscle([session], used)
-            .Where(m => m.Value > 0)
-            .OrderByDescending(m => m.Value)
-            .Select(m => new MuscleVolume(m.Key, Totals.In(unit, m.Value)));
         return new(session.Id, session.Name, session.StartedAt, session.FinishedAt, session.Status, session.Notes, session.ReopenReason,
             unit, Totals.In(unit, VolumeCalculator.Of(session)),
-            [.. muscles],
+            MuscleVolume.Of([session], used, unit),
             [.. session.Entries.Select(e => View(e, unit, used[e.ExerciseId], last.GetValueOrDefault(e.ExerciseId)))],
             [.. achieved.Select(r => RecordView.Of(r, used, unit))]);
     }

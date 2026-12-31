@@ -7,7 +7,9 @@ using FitTrack.Domain.Ports;
 
 namespace FitTrack.Application;
 
-/// <summary>Sesiones de acceso, abiertas tras entrar por el SSO. El valor de la cookie solo lo tiene el navegador: aquí se guarda su hash.</summary>
+/// <summary>
+/// Sesiones de acceso, abiertas tras entrar por el SSO. El valor de la cookie solo lo tiene el navegador: aquí se guarda su hash.
+/// </summary>
 public class Sessions(IAccessSessionRepository sessions, TimeProvider clock)
 {
     /// <returns>El valor de la cookie. No se puede volver a obtener.</returns>

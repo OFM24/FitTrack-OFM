@@ -18,7 +18,9 @@ public static class OneRepMaxEstimator
         : decimal.Round(kilograms * (1 + reps / 30m), 2, MidpointRounding.AwayFromZero);
 }
 
-/// <summary>Volumen: peso × repeticiones, en kilogramos y sin las series de calentamiento. Del peso corporal solo cuenta el lastre.</summary>
+/// <summary>
+/// Volumen: peso × repeticiones, en kilogramos y sin las series de calentamiento. Del peso corporal solo cuenta el lastre.
+/// </summary>
 public static class VolumeCalculator
 {
     public static decimal Of(SetEntry set) => set.Type != SetType.Warmup && set is { Weight: { } weight, Reps: { } reps } ? weight.Kilograms * reps.Value : 0;

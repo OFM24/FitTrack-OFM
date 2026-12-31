@@ -35,7 +35,9 @@ public static class StravaEndpoints
         g.MapGet("/vuelta", ReturnAsync);
     }
 
-    /// <summary>Solo vale para el mismo usuario y el mismo navegador que lo empezaron: nadie puede vincular su Strava a la cuenta de otro.</summary>
+    /// <summary>
+    /// Solo vale para el mismo usuario y el mismo navegador que lo empezaron: nadie puede vincular su Strava a la cuenta de otro.
+    /// </summary>
     private static async Task<IResult> ReturnAsync(HttpContext http, string? code, string? scope, string? state, string? error, ClaimsPrincipal me, StravaSync use, IOptions<FitTrackOptions> options, IHostEnvironment environment, ILoggerFactory log, CancellationToken ct)
     {
         var nonce = http.Request.Cookies[StateCookie];
@@ -43,14 +45,16 @@ public static class StravaEndpoints
         if (error is not null) return Results.Redirect("/#/correr/strava-cancelado");
         try
         {
-            if (code is null || state is null || nonce is null || Protector(options).Unprotect(state) != $"{me.Id()}|{nonce}") return Results.Redirect("/#/correr/strava-error");
+            if (code is null || state is null || nonce is null) return Results.Redirect("/#/correr/strava-error");
+            if (Protector(options).Unprotect(state) != $"{me.Id()}|{nonce}") return Results.Redirect("/#/correr/strava-error");
             await use.ConnectAsync(me.Id(), code, (scope ?? "").Split([',', ' '], StringSplitOptions.RemoveEmptyEntries), ct);
             return Results.Redirect("/#/correr/strava-conectado");
         }
         catch (Exception ex) when (ex is DomainException or CryptographicException or FormatException)
         {
             log.CreateLogger(typeof(StravaEndpoints)).LogWarning(ex, "No se ha podido conectar con Strava.");
-            return Results.Redirect(ex is DomainException and not (StravaUnavailableException or StravaAuthorizationException) ? "/#/correr/strava-sin-permiso" : "/#/correr/strava-error");
+            var denied = ex is DomainException and not (StravaUnavailableException or StravaAuthorizationException);
+            return Results.Redirect(denied ? "/#/correr/strava-sin-permiso" : "/#/correr/strava-error");
         }
     }
 

@@ -14,7 +14,9 @@ public static class ServiceExtensions
 {
     public const string ConnectionName = "FitTrack";
 
-    /// <summary>Adaptadores de persistencia. Lee <c>ConnectionStrings:FitTrack</c> y, opcionalmente, <c>FitTrack:MySqlVersion</c>.</summary>
+    /// <summary>
+    /// Adaptadores de persistencia. Lee <c>ConnectionStrings:FitTrack</c> y, opcionalmente, <c>FitTrack:MySqlVersion</c>.
+    /// </summary>
     public static IServiceCollection AddFitTrackMySql(this IServiceCollection services, IConfiguration configuration)
     {
         var connection = configuration.GetConnectionString(ConnectionName);

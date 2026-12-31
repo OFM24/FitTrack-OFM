@@ -47,8 +47,9 @@ public class Progress(IWorkoutRepository workouts, IRunRepository runs, IExercis
         }
         var last = sessions.LastOrDefault()?.Entries.LastOrDefault(e => e.ExerciseId == exerciseId && e.Sets.Count > 0);
         var names = new Dictionary<Guid, Exercise> { [exercise.Id] = exercise };
-        return new(ExerciseView.Of(exercise), unit, points, [.. (await records.OfExerciseAsync(user, exerciseId, ct)).OrderByDescending(r => r.AchievedAt).Select(r => RecordView.Of(r, names, unit))],
-            last is null ? null : SuggestionView.Of(ProgressiveOverload.Suggest(last, exercise)));
+        var achieved = (await records.OfExerciseAsync(user, exerciseId, ct)).OrderByDescending(r => r.AchievedAt).Select(r => RecordView.Of(r, names, unit));
+        var suggestion = last is null ? null : ProgressiveOverload.Suggest(last, exercise);
+        return new(ExerciseView.Of(exercise), unit, points, [.. achieved], SuggestionView.Of(suggestion));
 
         decimal? In(decimal? kilograms) => kilograms is { } kg ? Totals.In(unit, kg) : null;
     }
@@ -87,16 +88,22 @@ public class Progress(IWorkoutRepository workouts, IRunRepository runs, IExercis
         var unit = (await athletes.GetAsync(user, ct)).PreferredUnit;
         var now = clock.Now();
         var first = MondayOf(now, zone).AddDays(-7 * (Weeks - 1));
-        var range = new DateRange(DateTime.SpecifyKind(first.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc).AddDays(-1), now.AddDays(1)); // Un día de margen por la zona horaria.
+        // Un día de margen por la zona horaria.
+        var range = new DateRange(DateTime.SpecifyKind(first.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc).AddDays(-1), now.AddDays(1));
         var sessions = (await workouts.CompletedAsync(user, range, ct)).ToLookup(s => MondayOf(s.StartedAt, zone));
         var activities = (await runs.InAsync(user, range, ct)).ToLookup(r => MondayOf(r.StartedAt, zone));
         var weeks = Enumerable.Range(0, Weeks).Select(i => first.AddDays(7 * i)).ToList();
         var recent = weeks.TakeLast(MuscleWeeks).SelectMany(w => sessions[w]).ToList();
         var used = await exercises.GetAsync(user, [.. recent.SelectMany(s => s.Entries).Select(e => e.ExerciseId).Distinct()], ct);
-        return new(unit,
-            [.. weeks.Select(w => new WeekSummary(w, sessions[w].Count(), Totals.In(unit, sessions[w].Sum(VolumeCalculator.Of)), activities[w].Count(), decimal.Round(activities[w].Sum(r => r.Distance.Kilometers), 1)))],
-            [.. VolumeCalculator.ByMuscle(recent, used).Where(m => m.Value > 0).OrderByDescending(m => m.Value).Select(m => new MuscleVolume(m.Key, Totals.In(unit, m.Value)))],
-            await ViewsAsync(user, [.. (await records.ListAsync(user, ct)).Where(r => r.PreviousValue is not null).OrderByDescending(r => r.AchievedAt).Take(5)], ct));
+        var broken = (await records.ListAsync(user, ct)).Where(r => r.PreviousValue is not null).OrderByDescending(r => r.AchievedAt).Take(5);
+        return new(unit, [.. weeks.Select(Summary)], MuscleVolume.Of(recent, used, unit), await ViewsAsync(user, [.. broken], ct));
+
+        WeekSummary Summary(DateOnly week)
+        {
+            var volume = Totals.In(unit, sessions[week].Sum(VolumeCalculator.Of));
+            var kilometers = decimal.Round(activities[week].Sum(r => r.Distance.Kilometers), 1);
+            return new(week, sessions[week].Count(), volume, activities[week].Count(), kilometers);
+        }
     }
 
     private async Task<IReadOnlyList<RecordView>> ViewsAsync(CoreUserId user, IReadOnlyList<PersonalRecord> list, CancellationToken ct)

@@ -45,7 +45,12 @@ public sealed record SuggestionView(OverloadAdvice Advice, WeightView? Weight, i
 public sealed record EntryView(Guid Id, Guid ExerciseId, string Name, MuscleGroup? PrimaryMuscle, LoadType LoadType, int Position, int? Superset, TargetView? Target, string? Notes, decimal Volume,
     IReadOnlyList<SetView> Sets, IReadOnlyList<SetView>? Last, SuggestionView? Suggestion);
 
-public sealed record MuscleVolume(MuscleGroup Muscle, decimal Volume);
+public sealed record MuscleVolume(MuscleGroup Muscle, decimal Volume)
+{
+    /// <summary>De más a menos, sin los que no se han trabajado.</summary>
+    public static IReadOnlyList<MuscleVolume> Of(IReadOnlyList<WorkoutSession> sessions, IReadOnlyDictionary<Guid, Exercise> exercises, WeightUnit unit) =>
+        [.. VolumeCalculator.ByMuscle(sessions, exercises).Where(m => m.Value > 0).OrderByDescending(m => m.Value).Select(m => new MuscleVolume(m.Key, Totals.In(unit, m.Value)))];
+}
 
 /// <param name="Volume">En la unidad preferida, como todos los totales.</param>
 public sealed record SessionView(Guid Id, string Name, DateTime StartedAt, DateTime? FinishedAt, WorkoutStatus Status, string? Notes, string? ReopenReason, WeightUnit Unit, decimal Volume,

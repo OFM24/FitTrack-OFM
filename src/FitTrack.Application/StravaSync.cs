@@ -38,7 +38,8 @@ public class StravaSync(IStravaGateway strava, IStravaConnectionRepository conne
     {
         EnsureConfigured();
         var tokens = await strava.ExchangeAsync(code, ct);
-        if (!(tokens.Scopes ?? grantedScopes).Any(s => s is "activity:read" or "activity:read_all")) throw new DomainException("Strava no ha dado permiso para leer tus actividades. Conéctala de nuevo y deja marcada esa casilla.");
+        var canRead = (tokens.Scopes ?? grantedScopes).Any(s => s is "activity:read" or "activity:read_all");
+        if (!canRead) throw new DomainException("Strava no ha dado permiso para leer tus actividades. Conéctala de nuevo y deja marcada esa casilla.");
         var athlete = tokens.AthleteId ?? throw new StravaUnavailableException("Strava no ha indicado de quién es la cuenta.");
         var (access, refresh) = Protect(user, tokens);
         if (await connections.FindAsync(user, ct) is { } existing) existing.Reconnect(athlete, access, refresh, tokens.ExpiresAt);
@@ -118,7 +119,10 @@ public class StravaSync(IStravaGateway strava, IStravaConnectionRepository conne
         return soFar with { Imported = soFar.Imported + imported, Updated = soFar.Updated + updated, Skipped = soFar.Skipped + skipped };
     }
 
-    /// <summary>Pide los parciales que faltan. Si Strava corta, falla o se cancela a mitad, guarda los que ya ha dado: pedirlos otra vez gastaría cupo.</summary>
+    /// <summary>
+    /// Pide los parciales que faltan. Si Strava corta, falla o se cancela a mitad, guarda los que ya ha dado: pedirlos otra vez
+    /// gastaría cupo.
+    /// </summary>
     private async Task AttachSplitsAsync(CoreUserId user, string token, CancellationToken ct)
     {
         var pending = await runs.WithoutSplitsAsync(user, SplitsPerSync, ct);
@@ -127,7 +131,10 @@ public class StravaSync(IStravaGateway strava, IStravaConnectionRepository conne
             foreach (var run in pending)
             {
                 try { run.AttachSplits(await strava.GetSplitsAsync(token, run.ExternalActivityId!, ct)); }
-                catch (DomainException ex) when (ex is not (StravaUnavailableException or StravaAuthorizationException)) { run.AttachSplits([]); } // Parciales incoherentes: vale sin ellos.
+                catch (DomainException ex) when (ex is not (StravaUnavailableException or StravaAuthorizationException))
+                {
+                    run.AttachSplits([]); // Parciales incoherentes: vale sin ellos.
+                }
             }
         }
         finally { await unit.SaveAsync(CancellationToken.None); }

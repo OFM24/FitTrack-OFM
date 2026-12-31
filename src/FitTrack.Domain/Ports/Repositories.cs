@@ -47,7 +47,9 @@ public interface IWorkoutRepository
     /// <summary>Completadas que incluyen el ejercicio, de la más antigua a la más reciente.</summary>
     Task<IReadOnlyList<WorkoutSession>> CompletedWithAsync(CoreUserId user, Guid exerciseId, CancellationToken ct = default);
 
-    /// <summary>Cada ejercicio como quedó en la última sesión completada en la que se hizo. Omite los que no se han hecho nunca.</summary>
+    /// <summary>
+    /// Cada ejercicio como quedó en la última sesión completada en la que se hizo. Omite los que no se han hecho nunca.
+    /// </summary>
     Task<IReadOnlyDictionary<Guid, ExerciseEntry>> LastEntriesAsync(CoreUserId user, IReadOnlyCollection<Guid> exerciseIds, CancellationToken ct = default);
     void Add(WorkoutSession session);
 }

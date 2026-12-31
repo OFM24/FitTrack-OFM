@@ -26,7 +26,12 @@ public class AccessTests(ApiFactory api)
         Assert.Equal("Ana Núñez", (await http.ReadAsync("/sesion")).Text("name"));
         await api.AthleteAsync(id); // La segunda vez no crea otro perfil.
         Assert.Equal(1, await api.QueryAsync<long>($"SELECT COUNT(*) FROM athlete_profiles WHERE core_user_id = '{id}'"));
-        Assert.Equal(0, await api.QueryAsync<long>("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name IN ('athlete_profiles', 'access_sessions') AND column_name REGEXP 'email|mail|password|user_name|display_name'"));
+        Assert.Equal(0, await api.QueryAsync<long>(
+            """
+            SELECT COUNT(*) FROM information_schema.columns
+            WHERE table_schema = DATABASE() AND table_name IN ('athlete_profiles', 'access_sessions')
+              AND column_name REGEXP 'email|mail|password|user_name|display_name'
+            """));
     }
 
     [Fact]

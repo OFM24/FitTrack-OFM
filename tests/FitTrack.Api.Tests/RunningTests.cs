@@ -130,7 +130,8 @@ public class RunningTests(ApiFactory api)
         Assert.Equal(1, api.Strava.Revocations);
         Assert.Empty((await http.ReadAsync("/carreras")).AsArray());
         Assert.Empty((await http.ReadAsync("/records"))["history"]!.AsArray());
-        Assert.Equal(0, await api.QueryAsync<long>($"SELECT COUNT(*) FROM running_activities WHERE owner_id = '{id}'")); // Tampoco quedan las que estaban ocultas.
+        // Tampoco quedan las que estaban ocultas.
+        Assert.Equal(0, await api.QueryAsync<long>($"SELECT COUNT(*) FROM running_activities WHERE owner_id = '{id}'"));
     }
 
     [Fact]

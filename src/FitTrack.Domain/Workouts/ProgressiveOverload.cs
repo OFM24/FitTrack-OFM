@@ -64,6 +64,7 @@ public static class ProgressiveOverload
     {
         var bigLift = exercise.LoadType == LoadType.Barbell && exercise.Pattern is MovementPattern.Squat or MovementPattern.Hinge;
         var kilograms = exercise.LoadType switch { LoadType.Machine => 5m, LoadType.Dumbbell => 2m, _ => bigLift ? 5m : 2.5m };
-        return unit == WeightUnit.Kg ? kilograms : exercise.LoadType == LoadType.Machine || bigLift ? 10m : 5m;
+        if (unit == WeightUnit.Kg) return kilograms;
+        return exercise.LoadType == LoadType.Machine || bigLift ? 10m : 5m;
     }
 }

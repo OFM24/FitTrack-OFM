@@ -22,8 +22,14 @@ public class StravaClient(HttpClient http, IOptions<StravaOptions> options) : IS
     public bool IsConfigured => _options is { ClientId.Length: > 0, ClientSecret.Length: > 0 };
     public bool IsSimulated => false;
 
-    public Uri AuthorizationUrl(string state, Uri returnUrl) => new(new Uri(_options.OAuthUrl, "authorize"),
-        $"?client_id={Uri.EscapeDataString(_options.ClientId)}&response_type=code&redirect_uri={Uri.EscapeDataString(returnUrl.AbsoluteUri)}&approval_prompt=auto&scope=activity:read_all&state={Uri.EscapeDataString(state)}");
+    public Uri AuthorizationUrl(string state, Uri returnUrl)
+    {
+        var (client, back) = (Uri.EscapeDataString(_options.ClientId), Uri.EscapeDataString(returnUrl.AbsoluteUri));
+        return new(
+            new Uri(_options.OAuthUrl, "authorize"),
+            $"?client_id={client}&response_type=code&redirect_uri={back}&approval_prompt=auto&scope=activity:read_all"
+                + $"&state={Uri.EscapeDataString(state)}");
+    }
 
     public Task<StravaTokens> ExchangeAsync(string code, CancellationToken ct = default) => TokenAsync(new() { ["grant_type"] = "authorization_code", ["code"] = code }, ct);
     public Task<StravaTokens> RefreshAsync(string refreshToken, CancellationToken ct = default) => TokenAsync(new() { ["grant_type"] = "refresh_token", ["refresh_token"] = refreshToken }, ct);
@@ -32,8 +38,8 @@ public class StravaClient(HttpClient http, IOptions<StravaOptions> options) : IS
     {
         var since = new DateTimeOffset(DateTime.SpecifyKind(after, DateTimeKind.Utc)).ToUnixTimeSeconds();
         var found = await GetAsync<List<Activity>>($"athlete/activities?after={since}&page={page}&per_page={PageSize}", accessToken, ct) ?? [];
-        return new([.. found.Where(a => a.SportType is "Run" or "TrailRun" or "VirtualRun").Select(a => new StravaRun(a.Id.ToString(CultureInfo.InvariantCulture), a.Name, TypeOf(a.WorkoutType), a.StartDate.UtcDateTime,
-            a.Distance, a.MovingTime, a.TotalElevationGain, Round(a.AverageHeartrate), Round(a.MaxHeartrate)))], found.Count > 0); // Una página puede llegar incompleta sin ser la última.
+        var runs = found.Where(a => a.SportType is "Run" or "TrailRun" or "VirtualRun").Select(ToRun);
+        return new([.. runs], HasMore: found.Count > 0); // Una página puede llegar incompleta sin ser la última.
     }
 
     public async Task<IReadOnlyList<SplitData>> GetSplitsAsync(string accessToken, string externalId, CancellationToken ct = default)
@@ -77,6 +83,7 @@ public class StravaClient(HttpClient http, IOptions<StravaOptions> options) : IS
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         try { return await http.SendAsync(request, ct); }
+        // El tiempo de espera agotado llega como una cancelación que nadie ha pedido.
         catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested)) { throw new StravaUnavailableException("Strava no responde. Prueba más tarde.", ex); }
     }
 
@@ -91,6 +98,9 @@ public class StravaClient(HttpClient http, IOptions<StravaOptions> options) : IS
 
     /// <summary>1, carrera; 2, tirada larga; 3, entrenamiento de calidad. La referencia de Strava no lo documenta.</summary>
     private static RunType TypeOf(int? workoutType) => workoutType switch { 1 => RunType.Race, 2 => RunType.LongRun, 3 => RunType.Intervals, _ => RunType.Easy };
+
+    private static StravaRun ToRun(Activity a) => new(a.Id.ToString(CultureInfo.InvariantCulture), a.Name, TypeOf(a.WorkoutType), a.StartDate.UtcDateTime,
+        a.Distance, a.MovingTime, a.TotalElevationGain, Round(a.AverageHeartrate), Round(a.MaxHeartrate));
 
     private static int? Round(decimal? value) => value is { } v ? (int)Math.Round(v) : null;
 

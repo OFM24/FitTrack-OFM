@@ -7,7 +7,9 @@ using Microsoft.Extensions.Options;
 
 namespace FitTrack.Api.Security;
 
-/// <summary>La sesión propia en el navegador: lee y escribe sus cookies. Abrirla, buscarla y cerrarla es de <see cref="Sessions"/>.</summary>
+/// <summary>
+/// La sesión propia en el navegador: lee y escribe sus cookies. Abrirla, buscarla y cerrarla es de <see cref="Sessions"/>.
+/// </summary>
 public class AccessSessions(Sessions sessions, IOptions<FitTrackOptions> options, IHostEnvironment environment)
 {
     public const string Scheme = "Session", Cookie = "fittrack", NameCookie = "fittrack-nombre";

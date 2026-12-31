@@ -142,10 +142,11 @@ public class AccessSessionRepository(FitTrackDbContext db) : IAccessSessionRepos
 
     public Task RemoveAsync(string hash, CancellationToken ct = default) => db.AccessSessions.Where(s => s.Hash == hash).ExecuteDeleteAsync(ct);
 
-    public Task RemoveFromSsoAsync(string? ssoSession, CoreUserId? user, CancellationToken ct = default) =>
-        ssoSession is not null ? db.AccessSessions.Where(s => s.SsoSession == ssoSession).ExecuteDeleteAsync(ct)
-        : user is not null ? db.AccessSessions.Where(s => s.UserId == user).ExecuteDeleteAsync(ct)
-        : Task.CompletedTask;
+    public async Task RemoveFromSsoAsync(string? ssoSession, CoreUserId? user, CancellationToken ct = default)
+    {
+        if (ssoSession is not null) await db.AccessSessions.Where(s => s.SsoSession == ssoSession).ExecuteDeleteAsync(ct);
+        else if (user is not null) await db.AccessSessions.Where(s => s.UserId == user).ExecuteDeleteAsync(ct);
+    }
 
     public Task RemoveExpiredAsync(DateTime nowUtc, CancellationToken ct = default) => db.AccessSessions.Where(s => s.ExpiresAt <= nowUtc).ExecuteDeleteAsync(ct);
 }

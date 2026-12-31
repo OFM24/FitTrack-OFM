@@ -170,7 +170,8 @@ public class WorkoutTests
         var own = Make.Exercise();
         var details = new ExerciseDetails("Press", MuscleGroup.Chest, [], Equipment.Machine, MovementPattern.HorizontalPush, LoadType.Machine);
         Assert.Throws<DomainException>(() => own.Edit(Make.Ana, details, hasHistory: true, inTemplates: false));
-        own.Edit(Make.Ana, details, hasHistory: false, inTemplates: true); // De un peso a otro, las repeticiones de la rutina siguen valiendo.
+        // De un peso a otro, las repeticiones de la rutina siguen valiendo.
+        own.Edit(Make.Ana, details, hasHistory: false, inTemplates: true);
         Assert.Throws<DomainException>(() => own.Edit(Make.Ana, details with { LoadType = LoadType.Time }, hasHistory: false, inTemplates: true));
         own.Archive(Make.Ana, Make.Now);
         Assert.Throws<DomainException>(() => Make.Session(Make.Exercise(name: "x")).AddExercise(own));
