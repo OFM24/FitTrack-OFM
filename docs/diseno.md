@@ -2,7 +2,7 @@
 
 ## Capas
 
-Hexagonal: las dependencias van siempre hacia el dominio. Un test falla si alguna se invierte.
+Hexagonal: las dependencias van siempre hacia el dominio, y la API llega a los datos solo a través de los casos de uso. Un test falla si algo de esto deja de cumplirse.
 
 | Proyecto | Contenido | Depende de |
 | --- | --- | --- |
