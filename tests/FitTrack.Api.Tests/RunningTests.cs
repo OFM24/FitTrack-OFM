@@ -120,10 +120,17 @@ public class RunningTests(ApiFactory api)
         await http.SendAsync("/strava/sincronizar");
         Assert.Equal(refreshes + 1, api.Strava.Refreshes);
 
+        api.Strava.Add(2, "Run", DateTime.UtcNow.AddDays(-2), 10000, 2900);
+        await http.SendAsync("/strava/sincronizar");
+        var hidden = (await http.ReadAsync("/carreras"))[1]!.Text("id");
+        await http.DeleteAsync($"/api/carreras/{hidden}").JsonAsync();
+        Assert.NotEmpty((await http.ReadAsync("/records"))["history"]!.AsArray());
+
         await http.DeleteAsync("/api/strava?borrarCarreras=true").JsonAsync();
         Assert.Equal(1, api.Strava.Revocations);
         Assert.Empty((await http.ReadAsync("/carreras")).AsArray());
         Assert.Empty((await http.ReadAsync("/records"))["history"]!.AsArray());
+        Assert.Equal(0, await api.QueryAsync<long>($"SELECT COUNT(*) FROM running_activities WHERE owner_id = '{id}'")); // Tampoco quedan las que estaban ocultas.
     }
 
     [Fact]

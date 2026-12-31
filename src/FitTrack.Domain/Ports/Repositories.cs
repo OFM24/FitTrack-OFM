@@ -62,9 +62,11 @@ public interface IRunRepository
 
     /// <summary>Importadas de las que aún no se han pedido los parciales, las más recientes primero.</summary>
     Task<IReadOnlyList<RunningActivity>> WithoutSplitsAsync(CoreUserId user, int take, CancellationToken ct = default);
+
+    /// <summary>Todas las que han venido de Strava, incluidas las borradas aquí.</summary>
+    Task<IReadOnlyList<RunningActivity>> ImportedAsync(CoreUserId user, CancellationToken ct = default);
     void Add(RunningActivity run);
     void Remove(RunningActivity run);
-    Task RemoveImportedAsync(CoreUserId user, CancellationToken ct = default);
 }
 
 public interface IRecordRepository

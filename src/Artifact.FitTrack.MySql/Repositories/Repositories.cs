@@ -91,15 +91,11 @@ public class RunRepository(FitTrackDbContext db) : IRunRepository
     public async Task<IReadOnlyList<RunningActivity>> WithoutSplitsAsync(CoreUserId user, int take, CancellationToken ct = default) =>
         await Of(user).Where(r => r.Source == RunSource.Strava && !r.SplitsRequested).OrderByDescending(r => r.StartedAt).Take(take).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<RunningActivity>> ImportedAsync(CoreUserId user, CancellationToken ct = default) =>
+        await db.Runs.Where(r => r.OwnerId == user && r.Source == RunSource.Strava).ToListAsync(ct);
+
     public void Add(RunningActivity run) => db.Runs.Add(run);
     public void Remove(RunningActivity run) => db.Runs.Remove(run);
-
-    public async Task RemoveImportedAsync(CoreUserId user, CancellationToken ct = default)
-    {
-        var imported = await db.Runs.Where(r => r.OwnerId == user && r.Source == RunSource.Strava).ToListAsync(ct);
-        foreach (var run in imported) run.Delete(DateTime.UtcNow); // Avisa a los récords; aquí sí se borran del todo.
-        db.Runs.RemoveRange(imported);
-    }
 
     private IQueryable<RunningActivity> Of(CoreUserId user) => db.Runs.Where(r => r.OwnerId == user && r.DiscardedAt == null);
 }

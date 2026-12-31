@@ -55,7 +55,14 @@ public class StravaSync(IStravaGateway strava, IStravaConnectionRepository conne
             catch (DomainException ex) { log.LogWarning(ex, "Strava no ha confirmado la retirada del permiso."); }
             connections.Remove(connection);
         }
-        if (deleteRuns) await runs.RemoveImportedAsync(user, ct);
+        if (deleteRuns)
+        {
+            foreach (var run in await runs.ImportedAsync(user, ct))
+            {
+                run.Delete(clock.Now()); // Avisa a los récords. Sola la ocultaría; aquí se quita del todo.
+                runs.Remove(run);
+            }
+        }
         await unit.SaveAsync(ct);
     }
 
