@@ -76,7 +76,7 @@ public sealed class FakeSso : HttpMessageHandler
         );
     }
 
-    public string LogoutToken(string session, string audience = "fittrack", bool withEvent = true)
+    public string LogoutToken(string session, string audience = "fittrack", bool withEvent = true, string? type = "logout+jwt")
     {
         var claims = new Dictionary<string, object> { ["sid"] = session };
         if (withEvent)
@@ -84,15 +84,16 @@ public sealed class FakeSso : HttpMessageHandler
             {
                 ["http://schemas.openid.net/event/backchannel-logout"] = new Dictionary<string, object>(),
             };
-        return Sign(claims, audience);
+        return Sign(claims, audience, type);
     }
 
-    private string Sign(Dictionary<string, object> claims, string audience = "fittrack") =>
+    private string Sign(Dictionary<string, object> claims, string audience = "fittrack", string? type = null) =>
         new JsonWebTokenHandler().CreateToken(
             new SecurityTokenDescriptor
             {
                 Issuer = Url,
                 Audience = audience,
+                TokenType = type,
                 Expires = DateTime.UtcNow.AddMinutes(5),
                 SigningCredentials = new(_key, SecurityAlgorithms.RsaSha256),
                 Claims = claims,

@@ -9,6 +9,7 @@ RUN npm run build
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS compilacion
 WORKDIR /repo
 COPY Directory.Build.props nuget.config ./
+COPY paquetes/ paquetes/
 COPY src/FitTrack.Domain/*.csproj src/FitTrack.Domain/
 COPY src/FitTrack.Application/*.csproj src/FitTrack.Application/
 COPY src/FitTrack.Strava/*.csproj src/FitTrack.Strava/

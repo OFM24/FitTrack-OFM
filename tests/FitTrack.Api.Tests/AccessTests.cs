@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Sso.Cliente;
 using static System.Net.HttpStatusCode;
 
 namespace FitTrack.Api.Tests;
@@ -124,6 +125,7 @@ public class AccessTests(ApiFactory api)
         Assert.Equal(BadRequest, await Notify("inventado"));
         Assert.Equal(BadRequest, await Notify(api.Sso.LogoutToken("sesion-1", audience: "otra-app")));
         Assert.Equal(BadRequest, await Notify(api.Sso.LogoutToken("sesion-1", withEvent: false)));
+        Assert.Equal(BadRequest, await Notify(api.Sso.LogoutToken("sesion-1", type: "JWT")));
         Assert.Equal(OK, await first.GetAsync("/api/sesion").StatusAsync());
         Assert.Equal(OK, await Notify(api.Sso.LogoutToken("sesion-1")));
         Assert.Equal(Unauthorized, await first.GetAsync("/api/sesion").StatusAsync());
@@ -193,14 +195,14 @@ public class AccessTests(ApiFactory api)
         var url = $"https://localhost:{new Uri(app.Urls.Single()).Port}/";
         async Task<string> Get(string ca)
         {
-            using var http = new HttpClient(SsoAccess.Trusting(ca));
+            using var http = new HttpClient(AccesoSso.ConfiandoEn(ca));
             return await http.GetStringAsync(url);
         }
 
         Assert.Equal("ok", await Get(authority.ExportCertificatePem()));
         Assert.Equal("ok", await Get(Convert.ToBase64String(authority.RawData))); // En una línea, como cabe en una variable de entorno.
         await Assert.ThrowsAsync<HttpRequestException>(() => Get(other.ExportCertificatePem()));
-        Assert.Throws<InvalidOperationException>(() => SsoAccess.Trusting("no es un certificado"));
+        Assert.Throws<InvalidOperationException>(() => AccesoSso.ConfiandoEn("no es un certificado"));
     }
 
     private static X509Certificate2 Certificate(string name, X509Certificate2? issuer)
