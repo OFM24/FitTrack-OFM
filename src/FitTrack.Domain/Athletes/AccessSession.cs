@@ -13,4 +13,6 @@ public class AccessSession
     public CoreUserId UserId { get; private set; } = null!;
     public string? SsoSession { get; private set; }
     public DateTime ExpiresAt { get; private set; }
+
+    public bool IsValidAt(DateTime nowUtc) => ExpiresAt > nowUtc;
 }

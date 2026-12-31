@@ -113,6 +113,14 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await using var command = new MySqlCommand(sql, connection);
         return (T)Convert.ChangeType((await command.ExecuteScalarAsync())!, typeof(T));
     }
+
+    public async Task ExecuteAsync(string sql)
+    {
+        await using var connection = new MySqlConnection(Connection);
+        await connection.OpenAsync();
+        await using var command = new MySqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
 }
 
 public static class HttpExtensions

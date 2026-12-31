@@ -97,6 +97,20 @@ public class AccessTests(ApiFactory api)
     }
 
     [Fact]
+    public async Task Una_sesion_caducada_no_vale_y_se_borra_al_abrir_otra()
+    {
+        var id = Guid.NewGuid();
+        var http = await api.AthleteAsync(id);
+        var count = $"SELECT COUNT(*) FROM access_sessions WHERE core_user_id = '{id}'";
+        Assert.Equal(OK, await http.GetAsync("/api/sesion").StatusAsync());
+        await api.ExecuteAsync($"UPDATE access_sessions SET expires_at = UTC_TIMESTAMP() - INTERVAL 1 SECOND WHERE core_user_id = '{id}'");
+        Assert.Equal(Unauthorized, await http.GetAsync("/api/sesion").StatusAsync());
+        Assert.Equal(1, await api.QueryAsync<long>(count));
+        await api.AthleteAsync();
+        Assert.Equal(0, await api.QueryAsync<long>(count));
+    }
+
+    [Fact]
     public async Task El_perfil_guarda_preferencias_y_zonas()
     {
         var http = await api.AthleteAsync();
